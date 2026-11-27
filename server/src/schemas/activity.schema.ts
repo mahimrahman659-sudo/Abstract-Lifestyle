@@ -84,14 +84,28 @@ export const clientActivityEventSchema = z
 
 export const eventIngestSchema = z.object({
   /**
-   * Interim per-request consent gate (Phase 1A). Fail-closed: without an
+   * Interim per-request consent flag (Phase 1A). Fail-closed: without an
    * explicit `consent: true` the batch is accepted at the edge but never
-   * persisted. Phase 3 replaces this with the owner-decided (D1) consent
-   * model; the shape stays compatible.
+   * persisted. Phase 3A ADDITION: the service additionally requires a
+   * server-side consent RECORD for every identity in the batch — this flag
+   * alone can no longer authorize persistence.
    */
   consent: z.boolean().default(false),
   events: z.array(clientActivityEventSchema).min(1).max(MAX_EVENT_BATCH),
 });
 
+/**
+ * POST /api/events/consent — record a consent decision (Phase 3A).
+ * Identity comes from the verified cookie and/or the format-checked
+ * `anonymousId`; the endpoint refuses requests with neither.
+ */
+export const eventConsentSchema = z.object({
+  enabled: z.boolean(),
+  anonymousId: z.string().regex(SESSION_ID_PATTERN, 'invalid anonymousId').optional(),
+  /** Client's consent-contract version; defaults to the server version. */
+  consentVersion: z.number().int().min(1).max(1000).optional(),
+});
+
 export type ClientActivityEventInput = z.infer<typeof clientActivityEventSchema>;
 export type EventIngestInput = z.infer<typeof eventIngestSchema>;
+export type EventConsentInput = z.infer<typeof eventConsentSchema>;

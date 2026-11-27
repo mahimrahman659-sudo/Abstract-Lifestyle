@@ -15,7 +15,7 @@ import { ingestClientEvents } from '../src/services/activity.service.js';
 import { eventIngestSchema } from '../src/schemas/activity.schema.js';
 import { inspectActivityIndexes } from '../src/config/activity-index.js';
 import { env } from '../src/config/env.js';
-import { makeEvent } from './helpers/activity.js';
+import { makeEvent, grantDefaultConsent } from './helpers/activity.js';
 
 const setFlag = (enabled: boolean): void => {
   (env as unknown as Record<string, unknown>).ACTIVITY_EVENTS_ENABLED = enabled;
@@ -55,6 +55,8 @@ describe('Phase 1B-A — activity indexes, fail-closed ingest and TTL (disposabl
 
   beforeEach(async () => {
     await resetTestDatabase();
+    // Phase 3A default-deny: re-grant the fixture identity after every reset.
+    await grantDefaultConsent();
   });
 
   after(async () => {

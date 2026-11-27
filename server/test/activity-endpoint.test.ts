@@ -14,7 +14,14 @@ import { ActivityEventModel } from '../src/models/activity-event.model.js';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { signAuthToken } from '../src/utils/jwt.js';
-import { makeBatch, makeEvent, postEvents } from './helpers/activity.js';
+import {
+  grantAnonConsent,
+  grantDefaultConsent,
+  grantUserConsent,
+  makeBatch,
+  makeEvent,
+  postEvents,
+} from './helpers/activity.js';
 
 const setFlag = (enabled: boolean): void => {
   (env as unknown as Record<string, unknown>).ACTIVITY_EVENTS_ENABLED = enabled;
@@ -40,6 +47,9 @@ describe('Phase 1A — POST /api/events (HTTP + disposable database)', () => {
   beforeEach(async () => {
     await resetTestDatabase();
     setFlag(true);
+    // Phase 3A default-deny: consent records are wiped by the reset.
+    await grantDefaultConsent();
+    await grantAnonConsent('anon-0123456789ab');
   });
 
   after(async () => {
@@ -54,6 +64,7 @@ describe('Phase 1A — POST /api/events (HTTP + disposable database)', () => {
 
   it('answers 202, persists the batch and attributes identity from a valid cookie', async () => {
     const userId = new Types.ObjectId();
+    await grantUserConsent(userId);
     const cookie = `${AUTH_COOKIE}=${signAuthToken(userId.toString(), 'customer')}`;
     const events = makeBatch(3, { path: '/products/linen-shirt' });
     const response = await postEvents(origin, { consent: true, events }, cookie);
@@ -105,6 +116,22 @@ describe('Phase 1A — POST /api/events (HTTP + disposable database)', () => {
     const response = await postEvents(origin, { consent: true, events: makeBatch(2) });
     assert.equal(response.status, 204);
     assert.equal(await ActivityEventModel.countDocuments({}), 0);
+  });
+
+  it('GET /api/events/config exposes only the public tracking flag (F-7)', async () => {
+    const on = await fetch(`${origin}/api/events/config`);
+    assert.equal(on.status, 200, 'public, no auth required');
+    assert.match(on.headers.get('cache-control') ?? '', /no-store/);
+    const onBody = (await on.json()) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(onBody), ['trackingEnabled'], 'nothing else is exposed');
+    assert.equal(onBody.trackingEnabled, true, 'follows ACTIVITY_EVENTS_ENABLED');
+
+    setFlag(false);
+    const off = await fetch(`${origin}/api/events/config`);
+    assert.equal(off.status, 200);
+    const offBody = (await off.json()) as { trackingEnabled: boolean };
+    assert.equal(offBody.trackingEnabled, false, 'operator flag flips the answer');
+    setFlag(true);
   });
 
   it('rejects forbidden business events and oversized batches with 400', async () => {
@@ -209,6 +236,7 @@ describe('Phase 1A — POST /api/events (HTTP + disposable database)', () => {
   it('attributes events to whichever identity the cookie proves — never to a payload claim', async () => {
     const realUser = new Types.ObjectId();
     const spoofed = new Types.ObjectId();
+    await grantUserConsent(realUser);
     const response = await postEvents(
       origin,
       {

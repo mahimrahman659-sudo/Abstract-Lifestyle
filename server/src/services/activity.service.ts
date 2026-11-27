@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 import { getActivityIndexReadiness } from '../config/activity-index.js';
 import { AUTH_COOKIE_NAME } from '../middleware/auth.js';
 import { verifyAuthToken } from '../utils/jwt.js';
+import { verifyConsentForIngest } from './activity-consent.service.js';
 import {
   ActivityEventModel,
   ACTIVITY_EVENT_TYPES,
@@ -230,6 +231,25 @@ export const ingestClientEvents = async (
     return { status: 'disabled', accepted: 0, deduped: 0 };
   }
   if (!context.consentGranted) {
+    return { status: 'consent_denied', accepted: 0, deduped: 0 };
+  }
+  // Phase 3A default-deny: the client's consent flag is a claim, not proof.
+  // Every identity represented in this batch (cookie-derived userId and/or
+  // the batch's anonymousIds) must have a CURRENT server-side consent
+  // record — missing record, denial or outdated version all deny. Direct,
+  // uncached reads make withdrawal effective immediately (review §9-A3).
+  const anonymousIds = [
+    ...new Set(
+      events
+        .map((event) => event.anonymousId)
+        .filter((value): value is string => value !== undefined),
+    ),
+  ];
+  const verdict = await verifyConsentForIngest({
+    userId: context.userId,
+    anonymousIds,
+  });
+  if (!verdict.granted) {
     return { status: 'consent_denied', accepted: 0, deduped: 0 };
   }
   if (events.length === 0) {
