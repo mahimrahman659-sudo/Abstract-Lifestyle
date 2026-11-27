@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { ProductFilters, type CatalogFacets } from '@/components/catalog/ProductFilters';
+import { trackEvent } from '@/components/providers/ActivityTracker';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -21,6 +22,7 @@ import {
   parseCatalogQuery,
   PRODUCT_SORT_OPTIONS,
   toProductListParams,
+  type CatalogQueryState,
 } from '@/lib/catalog/query';
 import type { CategoryTreeItem, ListEnvelope, ProductCard as ProductCardData, ProductSort } from '@/lib/types';
 
@@ -28,6 +30,25 @@ type ListState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'success'; data: ListEnvelope<ProductCardData>; newCutoff: number };
+
+const CATALOG_PATH = '/products';
+
+/** Trim + bound a structured value before it can enter the event queue. */
+const sanitizeTrackedQuery = (value: string): string => value.trim().slice(0, 100);
+
+/**
+ * Allowlisted, URL-free summary of the active filters. Distinct per filter
+ * set so the 2s queue dedupe cannot swallow rapid successive filter changes.
+ */
+const filterSummary = (state: CatalogQueryState): string => {
+  const parts: string[] = [];
+  if (state.category) parts.push(`category=${state.category}`);
+  if (state.minPrice !== undefined) parts.push(`minPrice=${state.minPrice}`);
+  if (state.maxPrice !== undefined) parts.push(`maxPrice=${state.maxPrice}`);
+  for (const size of state.sizes) parts.push(`size=${size}`);
+  for (const color of state.colors) parts.push(`color=${color}`);
+  return sanitizeTrackedQuery(parts.join(','));
+};
 
 const deriveFacets = (products: ProductCardData[]): CatalogFacets => {
   const sizes = new Set<string>();
@@ -53,6 +74,13 @@ export function ProductsView() {
   const [facets, setFacets] = useState<CatalogFacets>({ sizes: [], colors: [] });
   const [searchInput, setSearchInput] = useState(state.search ?? '');
   const [reloadKey, setReloadKey] = useState(0);
+  // Previous-value guards: search fires on mount+change (a Header search can
+  // land on a freshly mounted catalog), while filter/sort fire only on
+  // in-page changes; impressions fire once per product per mount.
+  const lastSearchRef = useRef('');
+  const lastFilterRef = useRef(filterSummary(state));
+  const lastSortRef = useRef(state.sort);
+  const impressionSeenRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     // Deferred into an async task (react-hooks/set-state-in-effect).
@@ -105,6 +133,49 @@ export function ProductsView() {
       cancelled = true;
     };
   }, []);
+
+  // ---- storefront activity instrumentation (Phase 3A) ----------------------
+  useEffect(() => {
+    const query = state.search ?? '';
+    if (query && query !== lastSearchRef.current) {
+      trackEvent({ type: 'search.performed', path: CATALOG_PATH, query: sanitizeTrackedQuery(query) });
+    }
+    lastSearchRef.current = query;
+    // state is derived 1:1 from queryKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
+
+  useEffect(() => {
+    const summary = filterSummary(state);
+    if (summary && summary !== lastFilterRef.current) {
+      trackEvent({ type: 'filter.applied', path: CATALOG_PATH, query: summary });
+    }
+    lastFilterRef.current = summary;
+    // state is derived 1:1 from queryKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
+
+  useEffect(() => {
+    if (state.sort !== lastSortRef.current) {
+      trackEvent({ type: 'sort.changed', path: CATALOG_PATH, query: state.sort });
+    }
+    lastSortRef.current = state.sort;
+    // state is derived 1:1 from queryKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
+
+  useEffect(() => {
+    if (list.status !== 'success') {
+      return;
+    }
+    for (const product of list.data.items.slice(0, 20)) {
+      if (impressionSeenRef.current.has(product.id)) {
+        continue;
+      }
+      impressionSeenRef.current.add(product.id);
+      trackEvent({ type: 'product.impression', path: CATALOG_PATH, productId: product.id });
+    }
+  }, [list]);
 
   const onSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

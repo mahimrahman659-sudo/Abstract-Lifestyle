@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Notice, type NoticeTone } from '@/components/ui/Notice';
 import { Price } from '@/components/ui/Price';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { trackEvent } from '@/components/providers/ActivityTracker';
 import { ApiError } from '@/lib/api/client';
 import { resolveGuestLines } from '@/lib/cart/guest-lines';
 import type { GuestCartLineView } from '@/lib/types';
@@ -358,7 +359,14 @@ export function CartPageClient() {
               size="lg"
               disabled={!canCheckout}
               aria-describedby={checkoutBlocked ? 'checkout-blocked-reason' : undefined}
-              onClick={() => router.push('/checkout')}
+              onClick={() => {
+                trackEvent({
+                  type: 'cart.checkout_clicked',
+                  path: '/cart',
+                  quantity: serverLines.length,
+                });
+                router.push('/checkout');
+              }}
             >
               Proceed to checkout
             </Button>
@@ -390,7 +398,14 @@ export function CartPageClient() {
             className="ml-auto min-h-11"
             disabled={!canCheckout}
             aria-describedby={checkoutBlocked ? 'checkout-blocked-reason' : undefined}
-            onClick={() => router.push('/checkout')}
+            onClick={() => {
+              trackEvent({
+                type: 'cart.checkout_clicked',
+                path: '/cart',
+                quantity: serverLines.length,
+              });
+              router.push('/checkout');
+            }}
           >
             Checkout
           </Button>

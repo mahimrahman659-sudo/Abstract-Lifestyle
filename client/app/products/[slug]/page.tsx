@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ProductGallery } from "@/components/catalog/ProductGallery";
 import { ProductSelectionProvider } from "@/components/catalog/ProductSelection";
+import { ProductViewTracker } from "@/components/tracking/ProductViewTracker";
 import { pickInitialSelection } from "@/lib/catalog/product-selection";
 import { NewArrivalBadge } from "@/components/catalog/NewArrivalBadge";
 import { ProductCard, ProductImage } from "@/components/catalog/ProductCard";
@@ -139,6 +140,8 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+      {/* Approved behavioral event: product view (consent-gated centrally). */}
+      <ProductViewTracker productId={product.id} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
