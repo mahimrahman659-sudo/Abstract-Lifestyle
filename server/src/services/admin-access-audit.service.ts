@@ -7,6 +7,10 @@ import {
   type AdminAccessAuditAction,
   type AdminAccessAuditOutcome,
 } from '../models/admin-access-audit.model.js';
+import {
+  adminAccessAuditRecordSchema,
+  clampAuditMetadata,
+} from '../schemas/admin-access-audit.schema.js';
 import { TimeBudgetExceededError, withTimeBudget } from '../utils/promise-budget.js';
 
 /**
@@ -71,20 +75,37 @@ export const recordAdminAccessAudit = async (
     ? new Types.ObjectId(input.targetOrderId)
     : undefined;
 
+  // M-1: cross-field validation (Zod superRefine) + L-1: write-time
+  // clamping of bulk metadata. A schema failure THROWS here so the caller
+  // fails closed (503) — an inconsistent record is never persisted.
+  const metadata = clampAuditMetadata(input);
+  const validated = adminAccessAuditRecordSchema.parse({
+    auditId,
+    adminId: input.adminId.toString(),
+    action: input.action,
+    ...(input.targetCustomerId ? { targetCustomerId: input.targetCustomerId } : {}),
+    ...(input.targetOrderId ? { targetOrderId: input.targetOrderId } : {}),
+    ...(metadata.resultCount !== undefined ? { resultCount: metadata.resultCount } : {}),
+    ...(metadata.page !== undefined ? { page: metadata.page } : {}),
+    at: new Date(),
+    outcome: input.outcome,
+    correlationId: input.correlationId,
+  });
+
   // `create` validates and inserts under the model's majority+journal write
   // concern; any failure (incl. majority unavailability) rejects and the
   // caller must fail closed — identifiable data is never returned.
   const write = AdminAccessAuditModel.create({
-    auditId,
+    auditId: validated.auditId,
     adminId: input.adminId,
-    action: input.action,
+    action: validated.action,
     ...(targetCustomerId ? { targetCustomerId } : {}),
     ...(targetOrderId ? { targetOrderId } : {}),
-    ...(input.resultCount !== undefined ? { resultCount: input.resultCount } : {}),
-    ...(input.page !== undefined ? { page: input.page } : {}),
-    at: new Date(),
-    outcome: input.outcome,
-    correlationId: input.correlationId,
+    ...(validated.resultCount !== undefined ? { resultCount: validated.resultCount } : {}),
+    ...(validated.page !== undefined ? { page: validated.page } : {}),
+    at: validated.at,
+    outcome: validated.outcome,
+    correlationId: validated.correlationId,
   });
 
   // Observe the orphan outcome if the time budget wins the race: the write
