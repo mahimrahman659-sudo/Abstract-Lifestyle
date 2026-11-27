@@ -305,8 +305,14 @@ describe('Phase 2 payment browser regressions', () => {
     );
     const { page } = await fixture(t, { order: refunded, methods: disabledMethods });
     await page.goto(new URL(`/orders/${refunded.id}`, base).href);
-    await page.getByText('The manual refund for this order is marked complete.', { exact: false }).waitFor();
-    await page.getByText('REF-UI-1', { exact: false }).waitFor();
+    // e4f0a5b correction (still applicable): REF-UI-1 renders in BOTH the
+    // refund notice and the payment history — scope the assertion to the
+    // notice so strict mode sees exactly one match.
+    const refundNotice = page
+      .getByRole('status')
+      .filter({ hasText: 'The manual refund for this order is marked complete.' });
+    await refundNotice.waitFor();
+    await refundNotice.getByText('REF-UI-1', { exact: false }).waitFor();
     await page.getByText('Payment history', { exact: true }).waitFor();
     assert.equal(await page.getByText('Refund pending', { exact: true }).count(), 0);
   });
