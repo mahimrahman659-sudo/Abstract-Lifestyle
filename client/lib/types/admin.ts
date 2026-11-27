@@ -129,6 +129,7 @@ export type ActivityEventType =
   | 'sort.changed'
   | 'cart.checkout_clicked'
   | 'checkout.viewed'
+  | 'session.presence'
   | 'auth.login'
   | 'auth.register'
   | 'auth.google_login'

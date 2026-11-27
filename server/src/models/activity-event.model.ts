@@ -28,6 +28,7 @@ export const ACTIVITY_EVENT_TYPES = [
   'sort.changed',
   'cart.checkout_clicked',
   'checkout.viewed',
+  'session.presence',
   // --- server-only (Phase 1B emitters; rejected from client input) ---
   'auth.login',
   'auth.register',
@@ -67,6 +68,7 @@ export const CLIENT_ACTIVITY_EVENT_TYPES = [
   'sort.changed',
   'cart.checkout_clicked',
   'checkout.viewed',
+  'session.presence',
 ] as const;
 
 export type ClientActivityEventType = (typeof CLIENT_ACTIVITY_EVENT_TYPES)[number];

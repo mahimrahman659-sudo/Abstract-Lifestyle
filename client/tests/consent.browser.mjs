@@ -47,6 +47,7 @@ const APPROVED_TYPES = new Set([
   'sort.changed',
   'cart.checkout_clicked',
   'checkout.viewed',
+  'session.presence',
 ]);
 
 let browser;

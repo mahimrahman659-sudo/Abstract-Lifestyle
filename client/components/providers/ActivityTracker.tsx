@@ -132,6 +132,10 @@ export function ActivityTracker() {
   // ---- consent subscription (same-tab + cross-tab) -------------------------
   useEffect(() => {
     const unsubscribe = subscribeConsent(() => {
+      // Mirror consent synchronously: other subscribers (e.g. the presence
+      // heartbeat's start-beat) may emit DURING this notification, before
+      // the render pass would refresh activeRef via the mirror effect below.
+      activeRef.current = readConsent()?.state === 'granted';
       setConsentTick((tick) => tick + 1);
       if (!hasTrackingConsent()) {
         // Withdrawal / rejection: cancel everything pending, immediately
