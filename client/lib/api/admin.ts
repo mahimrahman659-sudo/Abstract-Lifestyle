@@ -8,7 +8,9 @@ import type {
   AdminProduct,
   AdminProductDetail,
   AdminVariant,
+  AnalyticsRangeQuery,
   BulkVariantPayload,
+  ConversionFunnelResult,
   CreateCategoryPayload,
   CreateProductPayload,
   CustomerTimelineResult,
@@ -18,9 +20,13 @@ import type {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  ProductPerformanceResult,
   ProductStatus,
+  SearchAnalyticsResult,
   SiteImage,
   SiteImageKey,
+  TrafficToOrderResult,
+  TrendsResult,
   VariantPayload,
 } from '../types';
 import { apiFetch } from './client';
@@ -189,6 +195,21 @@ export const adminApi = {
     apiFetch<CustomerTimelineResult>(
       `/admin/activity/customers/${customerId}/timeline${toQueryString({ ...query })}`,
     ),
+  // Business growth analytics (Phase 3C - admin only, aggregate data).
+  getProductPerformance: (query: AnalyticsRangeQuery & { page?: number; limit?: number } = {}) =>
+    apiFetch<ProductPerformanceResult>(
+      `/admin/activity/analytics/products${toQueryString({ ...query })}`,
+    ),
+  getConversionFunnel: (query: AnalyticsRangeQuery = {}) =>
+    apiFetch<ConversionFunnelResult>(
+      `/admin/activity/analytics/funnel${toQueryString({ ...query })}`,
+    ),
+  getTrends: (query: AnalyticsRangeQuery & { granularity?: 'day' | 'week' } = {}) =>
+    apiFetch<TrendsResult>(`/admin/activity/analytics/trends${toQueryString({ ...query })}`),
+  getTrafficToOrder: (query: AnalyticsRangeQuery = {}) =>
+    apiFetch<TrafficToOrderResult>(`/admin/activity/analytics/traffic${toQueryString({ ...query })}`),
+  getSearchAnalytics: (query: AnalyticsRangeQuery = {}) =>
+    apiFetch<SearchAnalyticsResult>(`/admin/activity/analytics/search${toQueryString({ ...query })}`),
 
   // Customers (Phase 2 UI — API existed since Phase 0)
   listCustomers: (query: { search?: string; page?: number; limit?: number } = {}) =>

@@ -235,3 +235,186 @@ export interface AdminCustomerDetail {
   user: AdminCustomer;
   recentOrders: OrderDto[];
 }
+
+
+// ---- Phase 3C: business growth analytics ----------------------------------
+
+export type AnalyticsPreset =
+  | 'today'
+  | '7d'
+  | '30d'
+  | '90d'
+  | 'this_week'
+  | 'last_week'
+  | 'this_month';
+
+export interface AnalyticsRangeQuery {
+  preset?: AnalyticsPreset;
+  from?: string;
+  to?: string;
+}
+
+export interface ProductInterestPoint {
+  day: string;
+  impressions: number;
+  detailViews: number;
+}
+
+export interface ProductPerformanceRow {
+  productId: string;
+  name: string;
+  status: 'active' | 'archived' | 'deleted';
+  behavioral: {
+    impressions: number;
+    detailViews: number;
+    cartAdds: number;
+    interest: ProductInterestPoint[];
+  } | null;
+  operational: {
+    ordersCount: number;
+    unitsOrdered: number;
+    unitsCancelled: number;
+    unitsPaid: number;
+    unitsRefunded: number;
+    valueOrderedPoisha: number;
+    valuePaidPoisha: number;
+    valueRefundedPoisha: number;
+    attributedUnits: number;
+    attributedValuePoisha: number;
+  } | null;
+}
+
+export interface BehavioralCoverage {
+  status: 'unavailable' | 'unknown' | 'expired' | 'partial' | 'observed';
+  retentionDays: number;
+  observedSince: string | null;
+  coveredFrom: string | null;
+  coveredTo: string | null;
+  rangeFrom: string;
+  rangeTo: string;
+  note: string;
+}
+
+export interface ProductPerformanceResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  items: ProductPerformanceRow[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface FunnelStage {
+  key: 'browsing' | 'product_views' | 'cart_adds' | 'checkout_starts' | 'attributed_orders';
+  label: string;
+  identities: number;
+  stepRate: number | null;
+}
+
+export interface ConversionFunnelResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  stages: FunnelStage[] | null;
+  overallRate: number | null;
+  attributionWindowDays: number;
+  storeWide: {
+    orders: number;
+    orderedValuePoisha: number;
+    paidValuePoisha: number;
+    cancelledOrders: number;
+    cancelledValuePoisha: number;
+    refundedOrders: number;
+    refundedValuePoisha: number;
+  };
+  attributed: {
+    orders: number;
+    orderedValuePoisha: number;
+    paidValuePoisha: number;
+    cancelledOrders: number;
+    refundedOrders: number;
+    refundedValuePoisha: number;
+  } | null;
+}
+
+export interface TrendBucket {
+  bucket: string;
+  sessions: number | null;
+  events: number | null;
+  orders: number;
+  unitsOrdered: number;
+  orderedValuePoisha: number;
+  paidValuePoisha: number;
+  cancelledOrders: number;
+  refundedValuePoisha: number;
+}
+
+export interface TrendsResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  granularity: 'day' | 'week';
+  from: string;
+  to: string;
+  preset: string;
+  buckets: TrendBucket[];
+  totals: {
+    sessions: number | null;
+    events: number | null;
+    orders: number;
+    unitsOrdered: number;
+    orderedValuePoisha: number;
+    paidValuePoisha: number;
+    cancelledOrders: number;
+    refundedValuePoisha: number;
+  };
+}
+
+export interface TrafficBucket {
+  bucket: string;
+  sessions: number | null;
+  identities: number | null;
+  identitiesWithOrder: number | null;
+  conversionRate: number | null;
+  attributedOrders: number | null;
+  storeWideOrders: number;
+}
+
+export interface TrafficToOrderResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  from: string;
+  to: string;
+  preset: string;
+  buckets: TrafficBucket[];
+  totals: {
+    sessions: number | null;
+    identities: number | null;
+    identitiesWithOrder: number | null;
+    conversionRate: number | null;
+    denominatorZero: boolean;
+    attributedOrders: number | null;
+    storeWideOrders: number;
+  };
+}
+
+export interface SearchAnalyticsResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  from: string;
+  to: string;
+  preset: string;
+  behavioral: {
+    totalSearches: number;
+    totalUniqueQueries: number;
+    searchers: number;
+    repeatSearcherRate: number | null;
+    buckets: Array<{ bucket: string; searches: number | null; uniqueQueries: number | null }>;
+    zeroResults: { supported: false; count: null; note: string };
+    keywordReport: { supported: false; reason: string };
+  } | null;
+}
