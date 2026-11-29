@@ -43,7 +43,9 @@ export type ApiErrorCode =
   /** Activity: identifiable timeline disabled while tracking is off (temporary Phase 2 gate; superseded by the Phase 2B durable audit). */
   | 'ACTIVITY_DISABLED'
   /** Activity: durable access-audit write failed — request failed closed (Phase 2B). */
-  | 'AUDIT_UNAVAILABLE';
+  | 'AUDIT_UNAVAILABLE'
+  /** Consent: the privacy choice could not be persisted server-side (Phase 3A). */
+  | 'CONSENT_UNAVAILABLE';
 
 export interface ApiErrorDetail {
   path: string;

@@ -50,6 +50,7 @@ const CUSTOMER_ACTOR_TYPES: ReadonlySet<ActivityEventDto['type']> = new Set([
   'sort.changed',
   'cart.checkout_clicked',
   'checkout.viewed',
+  'session.presence',
   'cart.add',
   'cart.update',
   'cart.remove',

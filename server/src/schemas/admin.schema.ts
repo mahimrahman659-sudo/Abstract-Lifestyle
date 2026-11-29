@@ -134,3 +134,71 @@ export type AdminOrderQuery = z.infer<typeof adminOrderQuerySchema>;
 export type AdminCustomerQuery = z.infer<typeof adminCustomerQuerySchema>;
 export type AdminActivityRecentQuery = z.infer<typeof adminActivityRecentQuerySchema>;
 export type AdminActivityTimelineQuery = z.infer<typeof adminActivityTimelineQuerySchema>;
+
+
+// ---- Phase 3C: business growth analytics (admin-only reads) ---------------
+
+/** Date presets resolved server-side on Asia/Dhaka boundaries (no DST). */
+export const ANALYTICS_PRESETS = [
+  'today',
+  '7d',
+  '30d',
+  '90d',
+  'this_week',
+  'last_week',
+  'this_month',
+] as const;
+
+/**
+ * Shared range input: either BOTH custom `from`/`to` instants, or a named
+ * `preset` (default `30d`). Mixing the two is rejected so the resolved
+ * window is always unambiguous. The service enforces the span cap.
+ */
+export const adminAnalyticsRangeQuerySchema = z
+  .object({
+    preset: z.enum(ANALYTICS_PRESETS).optional(),
+    from: isoDateParam.optional(),
+    to: isoDateParam.optional(),
+  })
+  .superRefine((value, ctx) => {
+    const custom = value.from !== undefined || value.to !== undefined;
+    if (custom && (value.from === undefined || value.to === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['from'],
+        message: 'custom range requires both from and to',
+      });
+    }
+    if (custom && value.preset !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['preset'],
+        message: 'provide either preset or from/to, not both',
+      });
+    }
+  });
+
+export const adminAnalyticsProductsQuerySchema = adminAnalyticsRangeQuerySchema.extend({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const adminAnalyticsTrendsQuerySchema = adminAnalyticsRangeQuerySchema.extend({
+  granularity: z.enum(['day', 'week']).default('day'),
+});
+
+export type AdminAnalyticsRangeQuery = z.infer<typeof adminAnalyticsRangeQuerySchema>;
+export type AdminAnalyticsProductsQuery = z.infer<typeof adminAnalyticsProductsQuerySchema>;
+export type AdminAnalyticsTrendsQuery = z.infer<typeof adminAnalyticsTrendsQuerySchema>;
+
+// ---- Phase 3D: cart abandonment + customer segmentation (admin-only) -----
+
+/**
+ * Top-N bound for the product-level abandonment interest table. The cart
+ * snapshot itself has no date range (it is a current-state report).
+ */
+export const adminCartAbandonmentQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type AdminCartAbandonmentQuery = z.infer<typeof adminCartAbandonmentQuerySchema>;

@@ -151,7 +151,8 @@ export function LiveVisitorsPanel() {
       </div>
 
       <p className="mt-3 text-xs text-muted">
-        Approximate — counts visitors with activity in the last 5 minutes; closed tabs may linger,
+        Approximate — consented active sessions with activity in the last 5 minutes (visitors who
+        declined or have not decided are not counted); closed tabs may linger,
         bots are not filtered, this is not an exact session count. Never shown to customers.
       </p>
 

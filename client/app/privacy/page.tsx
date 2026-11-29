@@ -42,6 +42,13 @@ export default function PrivacyPage() {
           This behavioural activity monitoring is currently disabled. It will only be switched on
           after this notice and the applicable consent controls are in place.
         </p>
+        <p>
+          You can accept or reject optional analytics at any time from{' '}
+          <a href="/privacy/preferences" className="text-brand hover:underline">
+            Privacy preferences
+          </a>
+          . Declining never affects shopping, accounts or checkout.
+        </p>
       </div>
     </div>
   );

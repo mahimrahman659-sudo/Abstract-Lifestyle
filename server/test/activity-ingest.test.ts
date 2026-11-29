@@ -25,7 +25,12 @@ import {
 } from '../src/schemas/activity.schema.js';
 import { env } from '../src/config/env.js';
 import { signAuthToken } from '../src/utils/jwt.js';
-import { makeEvent } from './helpers/activity.js';
+import {
+  grantAnonConsent,
+  grantDefaultConsent,
+  grantUserConsent,
+  makeEvent,
+} from './helpers/activity.js';
 
 const setFlag = (enabled: boolean): void => {
   (env as unknown as Record<string, unknown>).ACTIVITY_EVENTS_ENABLED = enabled;
@@ -45,6 +50,10 @@ describe('Phase 1A — activity ingest service (disposable database)', () => {
 
   beforeEach(async () => {
     await resetTestDatabase();
+    // Phase 3A default-deny: consent records are wiped with everything else
+    // by the reset — re-grant the fixture identities before every test.
+    await grantDefaultConsent();
+    await grantAnonConsent('anon-0123456789ab');
   });
 
   after(async () => {
@@ -54,6 +63,7 @@ describe('Phase 1A — activity ingest service (disposable database)', () => {
 
   it('persists validated client events with server-resolved identity only', async () => {
     const userId = new Types.ObjectId();
+    await grantUserConsent(userId);
     const events = parseBatch([
       makeEvent({ path: '/products/linen-shirt', device: 'mobile', sessionId: 'sess-abcdefgh' }),
       makeEvent({ type: 'product.view', productId: new Types.ObjectId().toString() }),
@@ -134,6 +144,7 @@ describe('Phase 1A — activity ingest service (disposable database)', () => {
   it('ignores forged identity and business-state fields passed by a direct caller', async () => {
     const realUserId = new Types.ObjectId();
     const forgedUserId = new Types.ObjectId();
+    await grantUserConsent(realUserId);
     const forged = {
       ...parseBatch([makeEvent()])[0],
       userId: forgedUserId.toString(),

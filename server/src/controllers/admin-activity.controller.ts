@@ -6,6 +6,10 @@ import {
   adminActivityRecentQuerySchema,
   adminActivityTimelineQuerySchema,
   adminIdParamsSchema,
+  adminAnalyticsProductsQuerySchema,
+  adminAnalyticsRangeQuerySchema,
+  adminCartAbandonmentQuerySchema,
+  adminAnalyticsTrendsQuerySchema,
 } from '../schemas/admin.schema.js';
 import { getAuthUser } from '../middleware/auth.js';
 import { emitServerEvent } from '../services/activity.service.js';
@@ -19,6 +23,14 @@ import {
   listRecentActivity,
   type CustomerTimelineResult,
 } from '../services/admin-activity.service.js';
+import {
+  getConversionFunnel,
+  getProductPerformance,
+  getSearchAnalytics,
+  getTrafficToOrder,
+  getTrends,
+} from '../services/admin-analytics.service.js';
+import { getCartAbandonment, getCustomerSegments } from '../services/admin-insights.service.js';
 
 /** GET /api/admin/activity/live — near-real-time visitor panel (approximate). */
 export const adminLiveActivityHandler: RequestHandler = async (_req, res) => {
@@ -124,4 +136,59 @@ export const adminCustomerTimelineHandler: RequestHandler = async (req, res) => 
     customerId: result.user.id,
   });
   res.status(200).json(result);
+};
+
+
+// ---- Phase 3C: business growth analytics (admin-only, aggregate data) -----
+
+/**
+ * GET /api/admin/activity/analytics/products — per-product behavioral
+ * interest (consented, presence-excluded) joined with authoritative order
+ * snapshots (works for archived/deleted products too).
+ */
+export const adminAnalyticsProductsHandler: RequestHandler = async (req, res) => {
+  const query = adminAnalyticsProductsQuerySchema.parse(req.query);
+  res.status(200).json(await getProductPerformance(query));
+};
+
+/** GET /api/admin/activity/analytics/funnel — ordered identity progression. */
+export const adminAnalyticsFunnelHandler: RequestHandler = async (req, res) => {
+  const query = adminAnalyticsRangeQuerySchema.parse(req.query);
+  res.status(200).json(await getConversionFunnel(query));
+};
+
+/** GET /api/admin/activity/analytics/trends — daily/weekly Dhaka buckets. */
+export const adminAnalyticsTrendsHandler: RequestHandler = async (req, res) => {
+  const query = adminAnalyticsTrendsQuerySchema.parse(req.query);
+  res.status(200).json(await getTrends(query));
+};
+
+/**
+ * GET /api/admin/activity/analytics/traffic — consented traffic versus
+ * ATTRIBUTED orders (never store-wide orders divided by consented sessions).
+ */
+export const adminAnalyticsTrafficHandler: RequestHandler = async (req, res) => {
+  const query = adminAnalyticsRangeQuerySchema.parse(req.query);
+  res.status(200).json(await getTrafficToOrder(query));
+};
+
+/**
+ * GET /api/admin/activity/analytics/search — search volume/trends only.
+ * Raw terms are never returned; zero-result counts are not yet supported.
+ */
+export const adminAnalyticsSearchHandler: RequestHandler = async (req, res) => {
+  const query = adminAnalyticsRangeQuerySchema.parse(req.query);
+  res.status(200).json(await getSearchAnalytics(query));
+};
+
+/** GET /api/admin/activity/analytics/cart-abandonment — current server-cart snapshot (24h inactivity). */
+export const adminAnalyticsCartAbandonmentHandler: RequestHandler = async (req, res) => {
+  const query = adminCartAbandonmentQuerySchema.parse(req.query);
+  res.status(200).json(await getCartAbandonment(query));
+};
+
+/** GET /api/admin/activity/analytics/customer-segments — authoritative order-history segments. */
+export const adminAnalyticsCustomerSegmentsHandler: RequestHandler = async (req, res) => {
+  const query = adminAnalyticsRangeQuerySchema.parse(req.query);
+  res.status(200).json(await getCustomerSegments(query));
 };

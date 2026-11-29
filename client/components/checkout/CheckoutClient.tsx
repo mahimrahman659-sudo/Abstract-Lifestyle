@@ -16,6 +16,7 @@ import { Price } from '@/components/ui/Price';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ApiError } from '@/lib/api/client';
 import { orderApi, type CreateOrderPayload } from '@/lib/api/order';
+import { trackEvent } from '@/components/providers/ActivityTracker';
 import { paymentApi } from '@/lib/api/payment';
 import { userApi } from '@/lib/api/user';
 import type { Address, PaymentMethod, PublicPaymentMethod } from '@/lib/types';
@@ -60,6 +61,15 @@ export function CheckoutClient() {
   const router = useRouter();
   const { user } = useAuth();
   const { serverCart, resetCart } = useCart();
+
+  // Approved behavioral event: checkout initiation (path only - no form
+  // values, addresses or payment fields; consent-gated centrally. NOT part
+  // of the persisted view window: refresh/remount re-fires it with
+  // pageview-like semantics, deduped only by the 2 s in-memory window
+  // (F-2 correction - the earlier comment overstated suppression).
+  useEffect(() => {
+    trackEvent({ type: 'checkout.viewed', path: '/checkout' });
+  }, []);
 
   // One idempotency key per checkout attempt: retries of this same form submit
   // reuse it, so the server can never create a duplicate order.

@@ -129,6 +129,7 @@ export type ActivityEventType =
   | 'sort.changed'
   | 'cart.checkout_clicked'
   | 'checkout.viewed'
+  | 'session.presence'
   | 'auth.login'
   | 'auth.register'
   | 'auth.google_login'
@@ -233,4 +234,248 @@ export interface AdminCustomer {
 export interface AdminCustomerDetail {
   user: AdminCustomer;
   recentOrders: OrderDto[];
+}
+
+
+// ---- Phase 3C: business growth analytics ----------------------------------
+
+export type AnalyticsPreset =
+  | 'today'
+  | '7d'
+  | '30d'
+  | '90d'
+  | 'this_week'
+  | 'last_week'
+  | 'this_month';
+
+export interface AnalyticsRangeQuery {
+  preset?: AnalyticsPreset;
+  from?: string;
+  to?: string;
+}
+
+export interface ProductInterestPoint {
+  day: string;
+  impressions: number;
+  detailViews: number;
+}
+
+export interface ProductPerformanceRow {
+  productId: string;
+  name: string;
+  status: 'active' | 'archived' | 'deleted';
+  behavioral: {
+    impressions: number;
+    detailViews: number;
+    cartAdds: number;
+    interest: ProductInterestPoint[];
+  } | null;
+  operational: {
+    ordersCount: number;
+    unitsOrdered: number;
+    unitsCancelled: number;
+    unitsPaid: number;
+    unitsRefunded: number;
+    valueOrderedPoisha: number;
+    valuePaidPoisha: number;
+    valueRefundedPoisha: number;
+    attributedUnits: number;
+    attributedValuePoisha: number;
+  } | null;
+}
+
+export interface BehavioralCoverage {
+  status: 'unavailable' | 'unknown' | 'expired' | 'partial' | 'observed';
+  retentionDays: number;
+  observedSince: string | null;
+  coveredFrom: string | null;
+  coveredTo: string | null;
+  rangeFrom: string;
+  rangeTo: string;
+  note: string;
+}
+
+export interface ProductPerformanceResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  items: ProductPerformanceRow[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface FunnelStage {
+  key: 'browsing' | 'product_views' | 'cart_adds' | 'checkout_starts' | 'attributed_orders';
+  label: string;
+  identities: number;
+  stepRate: number | null;
+}
+
+export interface ConversionFunnelResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  stages: FunnelStage[] | null;
+  overallRate: number | null;
+  attributionWindowDays: number;
+  storeWide: {
+    orders: number;
+    orderedValuePoisha: number;
+    paidValuePoisha: number;
+    cancelledOrders: number;
+    cancelledValuePoisha: number;
+    refundedOrders: number;
+    refundedValuePoisha: number;
+  };
+  attributed: {
+    orders: number;
+    orderedValuePoisha: number;
+    paidValuePoisha: number;
+    cancelledOrders: number;
+    refundedOrders: number;
+    refundedValuePoisha: number;
+  } | null;
+}
+
+export interface TrendBucket {
+  bucket: string;
+  sessions: number | null;
+  events: number | null;
+  orders: number;
+  unitsOrdered: number;
+  orderedValuePoisha: number;
+  paidValuePoisha: number;
+  cancelledOrders: number;
+  refundedValuePoisha: number;
+}
+
+export interface TrendsResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  granularity: 'day' | 'week';
+  from: string;
+  to: string;
+  preset: string;
+  buckets: TrendBucket[];
+  totals: {
+    sessions: number | null;
+    events: number | null;
+    orders: number;
+    unitsOrdered: number;
+    orderedValuePoisha: number;
+    paidValuePoisha: number;
+    cancelledOrders: number;
+    refundedValuePoisha: number;
+  };
+}
+
+export interface TrafficBucket {
+  bucket: string;
+  sessions: number | null;
+  identities: number | null;
+  identitiesWithOrder: number | null;
+  conversionRate: number | null;
+  attributedOrders: number | null;
+  storeWideOrders: number;
+}
+
+export interface TrafficToOrderResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  from: string;
+  to: string;
+  preset: string;
+  buckets: TrafficBucket[];
+  totals: {
+    sessions: number | null;
+    identities: number | null;
+    identitiesWithOrder: number | null;
+    conversionRate: number | null;
+    denominatorZero: boolean;
+    attributedOrders: number | null;
+    storeWideOrders: number;
+  };
+}
+
+export interface SearchAnalyticsResult {
+  trackingEnabled: boolean;
+  stale: boolean;
+  coverage: BehavioralCoverage;
+  from: string;
+  to: string;
+  preset: string;
+  behavioral: {
+    totalSearches: number;
+    totalUniqueQueries: number;
+    searchers: number;
+    repeatSearcherRate: number | null;
+    buckets: Array<{ bucket: string; searches: number | null; uniqueQueries: number | null }>;
+    zeroResults: { supported: false; count: null; note: string };
+    keywordReport: { supported: false; reason: string };
+  } | null;
+}
+
+// ---- Phase 3D: customer insights (admin-only aggregate reads) -------------
+
+export interface CartAbandonmentCurrent {
+  nonemptyCarts: number;
+  abandonedCarts: number;
+  abandonedItems: number;
+  estimatedAbandonedValuePoisha: number;
+}
+
+export interface CartAbandonmentResult {
+  inactivityHours: number;
+  snapshotAt: string;
+  /** null when the bounded snapshot scan overran its budget (stale). */
+  current: CartAbandonmentCurrent | null;
+  ageBuckets: Array<{
+    bucket: '24-48h' | '48-72h' | '3-7d' | 'over-7d';
+    carts: number;
+    items: number;
+  }>;
+  products: Array<{
+    productId: string;
+    name: string | null;
+    status: 'active' | 'draft' | 'archived' | 'unavailable';
+    carts: number;
+    quantity: number;
+    estimatedValuePoisha: number;
+  }>;
+  unpricedItems: { invalidVariants: number; unavailableProducts: number };
+  truncated: boolean;
+  guestCarts: { serverVisible: false; note: string };
+  recovery: { recoveredCarts: null; recoveryRate: null; note: string };
+  historicalTrends: { supported: false; note: string };
+  stale: boolean;
+}
+
+export interface CustomerSegmentsResult {
+  from: string;
+  to: string;
+  preset: string;
+  purchasingCustomers: number;
+  newCustomers: number;
+  returningCustomers: number;
+  newCustomerRate: number | null;
+  returningCustomerRate: number | null;
+  oneTimePurchasers: number;
+  repeatPurchasers: number;
+  oneTimeRate: number | null;
+  repeatPurchaseRate: number | null;
+  periodOrders: number;
+  periodRecordedValuePoisha: number;
+  periodCollectedRevenuePoisha: number;
+  avgOrdersPerCustomer: number | null;
+  lifetimePurchasers: number;
+  activeInRange: number;
+  inactiveCustomers: number;
+  inactiveRate: number | null;
+  cohortLifetimeRecordedValuePoisha: number;
+  recencyBuckets: Array<{ bucket: string; customers: number }>;
+  stale: boolean;
 }
