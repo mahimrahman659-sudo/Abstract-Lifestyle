@@ -10,9 +10,11 @@ import type {
   AdminVariant,
   AnalyticsRangeQuery,
   BulkVariantPayload,
+  CartAbandonmentResult,
   ConversionFunnelResult,
   CreateCategoryPayload,
   CreateProductPayload,
+  CustomerSegmentsResult,
   CustomerTimelineResult,
   ListEnvelope,
   LiveActivityDto,
@@ -210,6 +212,11 @@ export const adminApi = {
     apiFetch<TrafficToOrderResult>(`/admin/activity/analytics/traffic${toQueryString({ ...query })}`),
   getSearchAnalytics: (query: AnalyticsRangeQuery = {}) =>
     apiFetch<SearchAnalyticsResult>(`/admin/activity/analytics/search${toQueryString({ ...query })}`),
+  // Customer insights (Phase 3D - admin only, aggregate operational data).
+  getCartAbandonment: (query: { limit?: number } = {}) =>
+    apiFetch<CartAbandonmentResult>(`/admin/activity/analytics/cart-abandonment${toQueryString({ ...query })}`),
+  getCustomerSegments: (query: AnalyticsRangeQuery = {}) =>
+    apiFetch<CustomerSegmentsResult>(`/admin/activity/analytics/customer-segments${toQueryString({ ...query })}`),
 
   // Customers (Phase 2 UI — API existed since Phase 0)
   listCustomers: (query: { search?: string; page?: number; limit?: number } = {}) =>

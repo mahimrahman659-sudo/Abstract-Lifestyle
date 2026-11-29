@@ -418,3 +418,64 @@ export interface SearchAnalyticsResult {
     keywordReport: { supported: false; reason: string };
   } | null;
 }
+
+// ---- Phase 3D: customer insights (admin-only aggregate reads) -------------
+
+export interface CartAbandonmentCurrent {
+  nonemptyCarts: number;
+  abandonedCarts: number;
+  abandonedItems: number;
+  estimatedAbandonedValuePoisha: number;
+}
+
+export interface CartAbandonmentResult {
+  inactivityHours: number;
+  snapshotAt: string;
+  /** null when the bounded snapshot scan overran its budget (stale). */
+  current: CartAbandonmentCurrent | null;
+  ageBuckets: Array<{
+    bucket: '24-48h' | '48-72h' | '3-7d' | 'over-7d';
+    carts: number;
+    items: number;
+  }>;
+  products: Array<{
+    productId: string;
+    name: string | null;
+    status: 'active' | 'draft' | 'archived' | 'unavailable';
+    carts: number;
+    quantity: number;
+    estimatedValuePoisha: number;
+  }>;
+  unpricedItems: { invalidVariants: number; unavailableProducts: number };
+  truncated: boolean;
+  guestCarts: { serverVisible: false; note: string };
+  recovery: { recoveredCarts: null; recoveryRate: null; note: string };
+  historicalTrends: { supported: false; note: string };
+  stale: boolean;
+}
+
+export interface CustomerSegmentsResult {
+  from: string;
+  to: string;
+  preset: string;
+  purchasingCustomers: number;
+  newCustomers: number;
+  returningCustomers: number;
+  newCustomerRate: number | null;
+  returningCustomerRate: number | null;
+  oneTimePurchasers: number;
+  repeatPurchasers: number;
+  oneTimeRate: number | null;
+  repeatPurchaseRate: number | null;
+  periodOrders: number;
+  periodRecordedValuePoisha: number;
+  periodCollectedRevenuePoisha: number;
+  avgOrdersPerCustomer: number | null;
+  lifetimePurchasers: number;
+  activeInRange: number;
+  inactiveCustomers: number;
+  inactiveRate: number | null;
+  cohortLifetimeRecordedValuePoisha: number;
+  recencyBuckets: Array<{ bucket: string; customers: number }>;
+  stale: boolean;
+}

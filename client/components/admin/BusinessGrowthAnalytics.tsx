@@ -20,12 +20,15 @@ import {
 import type {
   AnalyticsPreset,
   BehavioralCoverage,
+  CartAbandonmentResult,
   ConversionFunnelResult,
+  CustomerSegmentsResult,
   ProductPerformanceResult,
   SearchAnalyticsResult,
   TrendsResult,
   TrafficToOrderResult,
 } from '@/lib/types/admin';
+import { CartAbandonmentSection, CustomerSegmentsSection } from './CustomerInsights';
 
 /**
  * `/admin/analytics` — Business Growth Analytics (Phase 3C).
@@ -51,6 +54,10 @@ interface AnalyticsBundle {
   trends: TrendsResult;
   traffic: TrafficToOrderResult;
   search: SearchAnalyticsResult;
+  insights: {
+    cart: CartAbandonmentResult;
+    segments: CustomerSegmentsResult;
+  };
 }
 
 type LoadState =
@@ -424,10 +431,15 @@ export function BusinessGrowthAnalytics() {
       adminApi.getTrends({ ...range, granularity }),
       adminApi.getTrafficToOrder(range),
       adminApi.getSearchAnalytics(range),
+      adminApi.getCartAbandonment(),
+      adminApi.getCustomerSegments(range),
     ])
-      .then(([products, funnel, trends, traffic, search]) => {
+      .then(([products, funnel, trends, traffic, search, cart, segments]) => {
         if (!cancelled) {
-          setState({ status: 'ready', data: { products, funnel, trends, traffic, search } });
+          setState({
+            status: 'ready',
+            data: { products, funnel, trends, traffic, search, insights: { cart, segments } },
+          });
         }
       })
       .catch((error: unknown) => {
@@ -465,7 +477,7 @@ export function BusinessGrowthAnalytics() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">Business Growth Analytics</h1>
-        <p className="text-sm text-muted">Product, funnel, traffic and search insights</p>
+        <p className="text-sm text-muted">Product, funnel, traffic, search and customer insights</p>
       </div>
 
       {state.status === 'loading' ? (
@@ -536,9 +548,16 @@ interface ReadyProps {
 
 function AnalyticsReady(props: ReadyProps) {
   const { data } = props;
-  const { products, funnel, trends, traffic, search } = data;
+  const { products, funnel, trends, traffic, search, insights } = data;
   const trackingOn = trends.trackingEnabled;
-  const stale = trends.stale || funnel.stale || traffic.stale || search.stale || products.stale;
+  const stale =
+    trends.stale ||
+    funnel.stale ||
+    traffic.stale ||
+    search.stale ||
+    products.stale ||
+    data.insights.cart.stale ||
+    data.insights.segments.stale;
 
   return (
     <div className="space-y-5">
@@ -781,6 +800,10 @@ function AnalyticsReady(props: ReadyProps) {
           never as a ratio over consented traffic.
         </p>
       </section>
+
+      {/* Phase 3D — Customer Insights (operational: carts + orders) */}
+      <CartAbandonmentSection data={insights.cart} />
+      <CustomerSegmentsSection data={insights.segments} />
     </div>
   );
 }

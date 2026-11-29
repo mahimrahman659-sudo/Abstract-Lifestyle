@@ -8,6 +8,7 @@ import {
   adminIdParamsSchema,
   adminAnalyticsProductsQuerySchema,
   adminAnalyticsRangeQuerySchema,
+  adminCartAbandonmentQuerySchema,
   adminAnalyticsTrendsQuerySchema,
 } from '../schemas/admin.schema.js';
 import { getAuthUser } from '../middleware/auth.js';
@@ -29,6 +30,7 @@ import {
   getTrafficToOrder,
   getTrends,
 } from '../services/admin-analytics.service.js';
+import { getCartAbandonment, getCustomerSegments } from '../services/admin-insights.service.js';
 
 /** GET /api/admin/activity/live — near-real-time visitor panel (approximate). */
 export const adminLiveActivityHandler: RequestHandler = async (_req, res) => {
@@ -177,4 +179,16 @@ export const adminAnalyticsTrafficHandler: RequestHandler = async (req, res) => 
 export const adminAnalyticsSearchHandler: RequestHandler = async (req, res) => {
   const query = adminAnalyticsRangeQuerySchema.parse(req.query);
   res.status(200).json(await getSearchAnalytics(query));
+};
+
+/** GET /api/admin/activity/analytics/cart-abandonment — current server-cart snapshot (24h inactivity). */
+export const adminAnalyticsCartAbandonmentHandler: RequestHandler = async (req, res) => {
+  const query = adminCartAbandonmentQuerySchema.parse(req.query);
+  res.status(200).json(await getCartAbandonment(query));
+};
+
+/** GET /api/admin/activity/analytics/customer-segments — authoritative order-history segments. */
+export const adminAnalyticsCustomerSegmentsHandler: RequestHandler = async (req, res) => {
+  const query = adminAnalyticsRangeQuerySchema.parse(req.query);
+  res.status(200).json(await getCustomerSegments(query));
 };

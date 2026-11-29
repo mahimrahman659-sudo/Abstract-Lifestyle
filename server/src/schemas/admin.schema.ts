@@ -190,3 +190,15 @@ export const adminAnalyticsTrendsQuerySchema = adminAnalyticsRangeQuerySchema.ex
 export type AdminAnalyticsRangeQuery = z.infer<typeof adminAnalyticsRangeQuerySchema>;
 export type AdminAnalyticsProductsQuery = z.infer<typeof adminAnalyticsProductsQuerySchema>;
 export type AdminAnalyticsTrendsQuery = z.infer<typeof adminAnalyticsTrendsQuerySchema>;
+
+// ---- Phase 3D: cart abandonment + customer segmentation (admin-only) -----
+
+/**
+ * Top-N bound for the product-level abandonment interest table. The cart
+ * snapshot itself has no date range (it is a current-state report).
+ */
+export const adminCartAbandonmentQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type AdminCartAbandonmentQuery = z.infer<typeof adminCartAbandonmentQuerySchema>;

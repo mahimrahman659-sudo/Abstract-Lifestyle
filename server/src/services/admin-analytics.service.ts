@@ -31,7 +31,7 @@ import type {
  * (emails, phones, addresses, raw search terms) is ever returned.
  */
 
-const QUERY_TIME_MS = 2000;
+export const QUERY_TIME_MS = 2000;
 const MAX_RANGE_DAYS = 366;
 const MAX_CUSTOM_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
@@ -40,7 +40,7 @@ const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 /** Reviewed attribution window (plan §5.7). */
 const ATTRIBUTION_WINDOW_DAYS = 7;
 const ATTRIBUTION_WINDOW_MS = ATTRIBUTION_WINDOW_DAYS * DAY_MS;
-const SCAN_ROW_LIMIT = 20_000;
+export const SCAN_ROW_LIMIT = 20_000;
 const GROUP_LIMIT = 500;
 
 /**
@@ -64,12 +64,12 @@ const isMaxTimeError = (error: unknown): boolean =>
   ((error as { code?: unknown }).code === 50 ||
     (error as { codeName?: unknown }).codeName === 'MaxTimeMSExpired');
 
-interface StaleFlag {
+export interface StaleFlag {
   stale: boolean;
 }
 
 /** Runs a query, converting a budget overrun into `stale` + undefined. */
-const settle = async <T>(query: Promise<T>, flag: StaleFlag): Promise<T | undefined> => {
+export const settle = async <T>(query: Promise<T>, flag: StaleFlag): Promise<T | undefined> => {
   try {
     return await query;
   } catch (error) {
