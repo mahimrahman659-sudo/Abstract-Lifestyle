@@ -79,10 +79,17 @@ export function Footer() {
       </div>
 
       <div className="border-t border-line">
-        <div className="mx-auto flex max-w-[1280px] items-center px-4 py-3 text-xs text-muted md:px-10 md:py-4">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted md:px-10 md:py-4">
           <p>
             © <CopyrightYear /> {site.name}. All rights reserved.
           </p>
+          {/* Consent controls stay reachable from every page footer. */}
+          <Link
+            href="/privacy/preferences"
+            className={`underline-offset-4 hover:text-ink hover:underline ${focusClass}`}
+          >
+            Privacy preferences
+          </Link>
         </div>
       </div>
     </footer>
