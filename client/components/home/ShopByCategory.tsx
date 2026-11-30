@@ -1,25 +1,27 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { SectionHeading } from '@/components/home/SectionHeading';
-import { BagIcon, ShirtIcon, TagIcon } from '@/components/ui/icons';
+import { ManagedImage } from '@/components/ui/ManagedImage';
+import { BagIcon, PantsIcon, ShirtIcon, TagIcon } from '@/components/ui/icons';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { fetchCategoryTree } from '@/lib/api/server';
-import { CATEGORY_GRID_CLASS, CATEGORY_GRID_ITEM_CLASS } from '@/lib/catalog/grid';
+import { fetchCategoryProductImages, fetchCategoryTree } from '@/lib/api/server';
 import type { CategoryTreeItem } from '@/lib/types';
 import { site } from '@/config/site';
 
 const focusClass =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-/** Soft tile tones so icon tiles read as designed, not as empty boxes. */
-const TILE_TONES = ['bg-[#f2f0e8]', 'bg-[#edf1ea]', 'bg-[#f4f2ee]', 'bg-[#eef2f1]'];
+/** Homepage scope: bound the section without hardcoding category ids or count. */
+const MAX_CATEGORIES = 12;
 
-/** Outline icon placeholder per category (no API changes needed). */
+/** Outline icon per category family (used only when no photograph exists). */
 const categoryIcon = (category: CategoryTreeItem) => {
   const key = `${category.name} ${category.slug}`.toLowerCase();
-  if (key.includes('shirt') || key.includes('hoodie') || key.includes('clothing')) {
+  if (key.includes('pant')) {
+    return PantsIcon;
+  }
+  if (key.includes('shirt') || key.includes('hoodie') || key.includes('clothing') || key.includes('tee')) {
     return ShirtIcon;
   }
   if (key.includes('bag') || key.includes('lifestyle')) {
@@ -28,78 +30,103 @@ const categoryIcon = (category: CategoryTreeItem) => {
   return TagIcon;
 };
 
-/** Roots first, then subcategories, capped at 8 tiles. */
+/** Roots first, then subcategories, bounded for the homepage. */
 const flattenCategories = (tree: CategoryTreeItem[]): CategoryTreeItem[] =>
-  [...tree, ...tree.flatMap((root) => root.children)].slice(0, 8);
+  [...tree, ...tree.flatMap((root) => root.children)].slice(0, MAX_CATEGORIES);
+
+/**
+ * Thumbnail resolution: the category's own image, then a photograph of a real
+ * product inside that category (or inside one of its subcategories), then
+ * nothing — the caller renders the icon tile.
+ */
+const previewImage = (
+  node: CategoryTreeItem,
+  productImages: Record<string, string>,
+): string | undefined => {
+  if (node.image) {
+    return node.image;
+  }
+  const own = productImages[node.slug];
+  if (own) {
+    return own;
+  }
+  for (const child of node.children) {
+    const inherited = previewImage(child, productImages);
+    if (inherited) {
+      return inherited;
+    }
+  }
+  return undefined;
+};
 
 export async function ShopByCategory() {
   let categories: CategoryTreeItem[];
+  let productImages: Record<string, string>;
   try {
-    categories = flattenCategories(await fetchCategoryTree());
+    const [tree, images] = await Promise.all([fetchCategoryTree(), fetchCategoryProductImages()]);
+    categories = flattenCategories(tree);
+    productImages = images;
   } catch {
     return (
-      <section aria-labelledby="shop-by-category-heading">
-        <SectionHeading {...head()} />
-        <ErrorState title="Could not load categories" description="Please refresh the page in a moment." />
-      </section>
+      <div className="page-shell">
+        <section aria-labelledby="shop-by-category-heading">
+          <SectionHeading {...head()} />
+          <ErrorState
+            title="Could not load categories"
+            description="Please refresh the page in a moment."
+          />
+        </section>
+      </div>
     );
   }
 
   return (
-    <section aria-labelledby="shop-by-category-heading">
-      <SectionHeading {...head()} />
-      {categories.length === 0 ? (
-        <EmptyState
-          title="No categories yet"
-          description="Collections will appear here once the catalog is set up."
-        />
-      ) : (
-        <ul className={CATEGORY_GRID_CLASS}>
-          {categories.map((category, index) => {
-            const Icon = categoryIcon(category);
-            return (
-              <li key={category.id} className={CATEGORY_GRID_ITEM_CLASS}>
-                <Link
-                  href={`/products?category=${category.slug}`}
-                  className={`group flex flex-col ${focusClass}`}
+    <div className="page-shell">
+      <section aria-labelledby="shop-by-category-heading">
+        <SectionHeading {...head()} />
+        {categories.length === 0 ? (
+          <EmptyState
+            title="No categories yet"
+            description="Collections will appear here once the catalog is set up."
+          />
+        ) : (
+          <ul className="rail-scroll -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-7 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
+            {categories.map((category) => {
+              const Icon = categoryIcon(category);
+              const image = previewImage(category, productImages);
+              return (
+                <li
+                  key={category.id}
+                  className="w-[80px] shrink-0 snap-start lg:w-auto"
                 >
-                  <div
-                    className={`relative aspect-[5/6] w-full overflow-hidden rounded-xl border border-line bg-surface transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-sm`}
+                  <Link
+                    href={`/products?category=${category.slug}`}
+                    className={`group flex flex-col items-center gap-2.5 ${focusClass}`}
                   >
-                    {category.image ? (
-                      <Image
-                        src={category.image}
-                        alt={category.name}
-                        fill
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 12.5vw"
-                        className="object-cover"
+                    <span className="relative block size-[76px] overflow-hidden rounded-full border border-line bg-sage-light transition-colors duration-200 group-hover:border-sage lg:size-[112px]">
+                      <ManagedImage
+                        src={image}
+                        alt=""
+                        sizes="(max-width: 1024px) 76px, 112px"
+                        className="object-cover transition-transform duration-200 ease-out group-hover:scale-105"
+                        fallback={
+                          <span className="flex size-full items-center justify-center text-brand transition-transform duration-200 ease-out group-hover:scale-105">
+                            <Icon className="size-6 lg:size-7" />
+                          </span>
+                        }
                       />
-                    ) : (
-                      <span
-                        role="img"
-                        aria-label={`${category.name} collection`}
-                        className="flex h-full w-full items-center justify-center"
-                      >
-                        <span
-                          className={`grid size-12 place-items-center rounded-full text-brand transition-transform duration-200 group-hover:scale-105 ${
-                            TILE_TONES[index % TILE_TONES.length]
-                          }`}
-                        >
-                          <Icon className="size-5" />
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <span className="mt-2.5 text-center text-[12px] font-semibold text-ink sm:text-[13px]">
-                    {category.name}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+                    </span>
+                    <span className="w-full text-center text-[12.5px] font-medium leading-tight text-ink transition-colors duration-200 group-hover:text-brand lg:text-[13.5px]">
+                      {category.name}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -112,19 +139,21 @@ const head = () => ({
 
 export function ShopByCategorySkeleton() {
   return (
-    <section aria-hidden="true">
-      <div className="mb-5 flex items-end justify-between gap-4">
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-4 w-28" />
-      </div>
-      <div className={CATEGORY_GRID_CLASS}>
-        {Array.from({ length: 8 }).map((_, index) => (
-          <div key={index} className={`${CATEGORY_GRID_ITEM_CLASS} flex flex-col items-center`}>
-            <Skeleton className="aspect-[5/6] w-full rounded-lg" />
-            <Skeleton className="mt-2 h-3 w-16" />
-          </div>
-        ))}
-      </div>
-    </section>
+    <div className="page-shell" aria-hidden="true">
+      <section>
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+        <ul className="-mx-4 flex gap-4 overflow-hidden px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-7 lg:gap-6 lg:px-0">
+          {Array.from({ length: 7 }).map((_, index) => (
+            <li key={index} className="flex w-[80px] shrink-0 flex-col items-center gap-2.5 lg:w-auto">
+              <Skeleton className="size-[76px] rounded-full lg:size-[112px]" />
+              <Skeleton className="h-3 w-14" />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
