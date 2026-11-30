@@ -1,7 +1,7 @@
 import type { ReactElement, SVGProps } from 'react';
 import {
   BanknoteIcon,
-  ExchangeIcon,
+  PackageIcon,
   ShieldIcon,
   SupportIcon,
 } from '@/components/ui/icons';
@@ -10,10 +10,10 @@ import type { TrustItem } from '@/config/site';
 type IconProps = SVGProps<SVGSVGElement>;
 type IconComponent = (props: IconProps) => ReactElement;
 
-/** Shared trust-item icon map (hero features + trust strip). */
+/** Shared trust-item icon map (trust + support section). */
 export const trustIcons: Record<TrustItem['icon'], IconComponent> = {
   cod: BanknoteIcon,
-  exchange: ExchangeIcon,
+  orders: PackageIcon,
   shield: ShieldIcon,
   support: SupportIcon,
 };

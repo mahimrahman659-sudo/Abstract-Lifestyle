@@ -88,6 +88,35 @@ export const fetchSiteImages = async (): Promise<
   }
 };
 
+/**
+ * Home page: category slug → a real product photograph from inside that
+ * category, used as the thumbnail when the category itself has no image.
+ * Never throws — a missing preview simply falls back to the icon tile.
+ * Only genuinely active products are consulted, so nothing unrelated is ever
+ * presented as belonging to a category.
+ */
+export const fetchCategoryProductImages = async (): Promise<Record<string, string>> => {
+  try {
+    const response = await fetch(`${API_URL}/api/products?sort=newest&limit=50`, {
+      next: { revalidate: 300 },
+    });
+    if (!response.ok) {
+      return {};
+    }
+    const data = (await response.json()) as ListEnvelope<ProductCard>;
+    const images: Record<string, string> = {};
+    for (const product of data.items) {
+      const slug = product.category?.slug;
+      if (product.image && slug && !images[slug]) {
+        images[slug] = product.image;
+      }
+    }
+    return images;
+  } catch {
+    return {};
+  }
+};
+
 /** Sitemap: category slugs with a safe fallback when the API is unavailable. */
 export const fetchCategorySlugsForSitemap = async (): Promise<string[]> => {
   try {

@@ -67,16 +67,6 @@ export function ChevronDownIcon(props: IconProps) {
   );
 }
 
-export function TruckIcon(props: IconProps) {
-  return (
-    <svg {...svgProps} {...props}>
-      <path d="M2 6h11v10H2zM13 9h4l3 3v4h-7" />
-      <circle cx="6" cy="18.5" r="1.5" />
-      <circle cx="16" cy="18.5" r="1.5" />
-    </svg>
-  );
-}
-
 export function BanknoteIcon(props: IconProps) {
   return (
     <svg {...svgProps} {...props}>
@@ -121,14 +111,6 @@ export function XIcon(props: IconProps) {
   );
 }
 
-export function StarIcon(props: IconProps) {
-  return (
-    <svg {...svgProps} {...props}>
-      <path d="m12 3.5 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8L12 3.5Z" />
-    </svg>
-  );
-}
-
 export function ArrowRightIcon(props: IconProps) {
   return (
     <svg {...svgProps} {...props}>
@@ -156,10 +138,29 @@ export function SupportIcon(props: IconProps) {
   );
 }
 
+export function PackageIcon(props: IconProps) {
+  return (
+    <svg {...svgProps} {...props}>
+      <path d="M20 7.5 12 3 4 7.5v9L12 21l8-4.5v-9Z" />
+      <path d="M4 7.5 12 12l8-4.5M12 12v9" />
+      <path d="m8 5.25 8 4.5" />
+    </svg>
+  );
+}
+
 export function ShirtIcon(props: IconProps) {
   return (
     <svg {...svgProps} {...props}>
       <path d="M8.5 4 4 6.5 6 10l2-1v11h8V9l2 1 2-3.5L15.5 4a3.5 3.5 0 0 1-7 0Z" />
+    </svg>
+  );
+}
+
+export function PantsIcon(props: IconProps) {
+  return (
+    <svg {...svgProps} {...props}>
+      <path d="M7 3h10l1 18h-4l-2-9-2 9H6L7 3Z" />
+      <path d="M7 7h10" />
     </svg>
   );
 }

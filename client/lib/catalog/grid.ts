@@ -1,16 +1,10 @@
 /**
  * Shared responsive card grids (home page + product listing use the same
- * column counts and 1rem gaps).
+ * column counts and gaps).
  *
- * Rows are flex-wrapped and centred so the last row is centred instead of
- * leaving a lonely card on the left — 5 product cards or 7 category tiles still
- * look intentional. Item widths are exact column fractions:
- * products 2 → 3 → 4 columns, category tiles 2 → 3 → 6 columns.
+ * Products: 2 → 3 → 4 columns on a CSS grid, left aligned, so a short last row
+ * reads as a normal catalogue grid instead of a centred orphan. Item classes
+ * only ever add cell-level styling — the grid itself owns column widths.
  */
-export const PRODUCT_GRID_CLASS = 'flex flex-wrap justify-center gap-4';
-export const PRODUCT_GRID_ITEM_CLASS =
-  'w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]';
-
-export const CATEGORY_GRID_CLASS = 'flex flex-wrap justify-center gap-4';
-export const CATEGORY_GRID_ITEM_CLASS =
-  'w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-5rem)/6)]';
+export const PRODUCT_GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 xl:grid-cols-4';
+export const PRODUCT_GRID_ITEM_CLASS = 'min-w-0';
