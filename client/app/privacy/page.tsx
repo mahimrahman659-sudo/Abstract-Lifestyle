@@ -18,7 +18,7 @@ export default function PrivacyPage() {
           Account details and saved addresses can be managed from your account page.
         </p>
 
-        <h2 className="pt-4 text-base font-semibold text-ink">Store activity (when enabled)</h2>
+        <h2 className="pt-4 text-base font-semibold text-ink">Store activity</h2>
         <p>
           To understand how the store is used and to improve it, we can record store activity such
           as pages and products viewed, searches, filters, cart actions and checkouts. This is
@@ -33,14 +33,19 @@ export default function PrivacyPage() {
           the source of truth for purchases and refunds.
         </p>
         <p>
-          Store activity is retained for 90 days and then deleted automatically. Browsing
-          analytics are collected only with your consent; essential records related to orders and
-          account security are kept as part of operating the service. You can ask us to delete
-          your stored activity at any time using the contact page, and we will remove it.
+          Behavioral activity records are scheduled for automatic expiration after 90 days.
+          Browsing analytics are collected only with your consent; essential records related to
+          orders, payments and account security are kept as part of operating the service and are
+          not affected by that schedule.
         </p>
         <p>
-          This behavioural activity monitoring is currently disabled. It will only be switched on
-          after this notice and the applicable consent controls are in place.
+          Store activity is optional and is described here regardless of whether it is currently
+          running on this store. This default-deny applies to optional analytics only: no
+          behavioral activity is recorded before you make a choice, and none is recorded after you
+          decline — it is collected only when optional analytics are available on this store and
+          you have accepted them. The essential records we keep to run the store, including orders,
+          payments and account security, are not covered by this switch. Declining, or not yet
+          choosing, never affects shopping, accounts or checkout.
         </p>
         <p>
           You can accept or reject optional analytics at any time from{' '}

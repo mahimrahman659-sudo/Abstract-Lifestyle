@@ -93,6 +93,11 @@ export function Footer() {
         </div>
       </div>
 
+      {/* Resolution: the premium bottom bar already carries exactly one
+          "Privacy preferences" link (Phase C's intent), plus the legal links —
+          so the Phase C variant of this block is redundant and is dropped to
+          avoid duplicate footer links. Design and contact block above are
+          untouched. */}
       <div className="border-t border-white/10">
         <div className="page-shell flex flex-col gap-3 py-5 text-[12.5px] text-white/55 sm:flex-row sm:items-center sm:justify-between">
           <p>

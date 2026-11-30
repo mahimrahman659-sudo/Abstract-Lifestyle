@@ -8,7 +8,6 @@ import { Notice } from '@/components/ui/Notice';
 import { Spinner } from '@/components/ui/Spinner';
 import { acceptTrackingConsent, rejectTrackingConsent } from '@/lib/consent/consent-actions';
 import {
-  CONSENT_VERSION,
   readConsent,
   subscribeConsent,
   type ConsentState,
@@ -17,8 +16,9 @@ import { resolveTrackingAvailability } from '@/lib/tracking/availability';
 
 /**
  * `/privacy/preferences` — accessible consent management (Phase 3A Task C).
- * Shows the current decision and offers equally prominent Accept/Reject
- * controls (keyboard reachable, no preselection, no dark patterns).
+ * Shows the current decision and offers Accept/Reject controls with the SAME
+ * variant, size and weight so neither choice is visually favoured (keyboard
+ * reachable, no preselection, no dark patterns).
  *
  * F-7: while tracking is unavailable (client kill switch off, server flag
  * off, older backend or a failed config fetch) the page stays reachable and
@@ -91,8 +91,11 @@ export function PrivacyPreferences() {
       <p className="max-w-2xl text-sm leading-relaxed text-muted">
         Optional analytics help us understand how the store is used. They are first-party only
         and are never used for advertising. Shopping, accounts and checkout work identically
-        whether you accept or reject. Your choice applies to this browser and syncs to the server
-        (contract v{CONSENT_VERSION}).
+        whether you accept or reject. Your choice is stored in this browser and kept in sync
+        across that browser&apos;s open tabs. When you are signed in it is also recorded against
+        your account, and the server checks that record before storing anything — but every
+        browser still asks you first. If a server save fails we tell you and let you retry;
+        until it succeeds only this browser is protected.
       </p>
 
       <div
@@ -121,7 +124,13 @@ export function PrivacyPreferences() {
 
       {available === true ? (
         <div className="flex flex-wrap gap-3">
-          <Button type="button" disabled={pending} onClick={() => void decide('granted')}>
+          {/* Equal choice: identical variant, size and weight for both options. */}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => void decide('granted')}
+          >
             Accept optional analytics
           </Button>
           <Button
@@ -145,10 +154,11 @@ export function PrivacyPreferences() {
       </div>
 
       <p className="text-xs text-muted">
-        Withdrawing optional analytics stops new collection immediately on this device and blocks
-        future collection on the server. Historical activity records follow our retention policy
-        and are not deleted automatically by this switch — use the contact page to request
-        deletion of stored activity.
+        Withdrawing optional analytics stops new collection on this device immediately. The
+        withdrawal is also sent to the server; while that save has not succeeded the server may
+        still accept events recorded in this browser, so if it fails we show a notice and you can
+        retry. Behavioral activity records are scheduled for automatic expiration after 90 days
+        and are not deleted earlier by this switch.
       </p>
     </div>
   );
