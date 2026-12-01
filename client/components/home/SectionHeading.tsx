@@ -17,16 +17,19 @@ export function SectionHeading({
   id: string;
 }) {
   return (
-    <div className="mb-5 flex items-end justify-between gap-4">
-      <h2 id={id} className="text-[22px] font-bold tracking-[-0.02em] text-ink sm:text-[24px]">
+    <div className="mb-6 flex items-end justify-between gap-4">
+      <h2
+        id={id}
+        className="font-display text-[clamp(1.5rem,2vw,2rem)] font-semibold leading-tight tracking-[-0.02em] text-forest"
+      >
         {title}
       </h2>
       <Link
         href={href}
-        className={`inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-accent hover:underline ${focusClass}`}
+        className={`group inline-flex shrink-0 items-center gap-1.5 py-1.5 text-[13px] font-semibold text-forest transition-colors hover:text-brand ${focusClass}`}
       >
         {linkLabel}
-        <ArrowRightIcon className="size-3.5" />
+        <ArrowRightIcon className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
       </Link>
     </div>
   );

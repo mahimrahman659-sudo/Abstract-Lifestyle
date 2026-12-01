@@ -18,10 +18,11 @@ import { resolveTrackingAvailability } from '@/lib/tracking/availability';
  * (Phase 3A Task C, corrected for F-1/F-7).
  *
  * Default-deny: while undecided NOTHING is tracked (the ActivityTracker
- * stays inert). Accept and Reject are equally accessible (same size, both
- * keyboard-reachable, no preselection, no dark patterns) and shopping works
- * identically either way. The banner disappears the moment a decision is
- * stored — same tab (custom event) and other tabs (storage event).
+ * stays inert). Accept and Reject are rendered with the SAME variant, size and
+ * weight so neither choice is visually favoured, both are keyboard-reachable
+ * and there is no preselection or dark pattern; shopping works identically
+ * either way. The banner disappears the moment a decision is stored — same
+ * tab (custom event) and other tabs (storage event).
  *
  * F-7: the banner is only offered when tracking is actually AVAILABLE
  * (client flag on AND server flag on, resolved once per page load). While
@@ -127,8 +128,9 @@ export function ConsentManager() {
         <div className="text-sm text-muted">
           <p className="font-medium text-ink">Optional analytics</p>
           <p>
-            We use optional analytics to improve the store. Accept or decline — shopping,
-            accounts and checkout work the same either way.{' '}
+            We&apos;d like to use optional analytics to understand how you use our store and
+            improve your shopping experience. Shopping, accounts and checkout work the same
+            whether you accept or reject.{' '}
             <Link href="/privacy" className="text-brand hover:underline">
               Privacy policy
             </Link>{' '}
@@ -139,7 +141,13 @@ export function ConsentManager() {
           </p>
         </div>
         <div className="flex shrink-0 gap-3">
-          <Button type="button" disabled={pending} onClick={() => void decide('granted')}>
+          {/* Equal choice: identical variant, size and weight for both options. */}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => void decide('granted')}
+          >
             Accept optional analytics
           </Button>
           <Button

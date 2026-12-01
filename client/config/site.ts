@@ -18,7 +18,7 @@ export interface FooterColumn {
 }
 
 export interface TrustItem {
-  icon: 'cod' | 'exchange' | 'shield' | 'support';
+  icon: 'cod' | 'orders' | 'shield' | 'support';
   title: string;
   text: string;
 }
@@ -34,49 +34,47 @@ export const site = {
   description:
     'Clothing and everyday lifestyle essentials with Cash on Delivery and flat-fee delivery.',
 
-  /** Announcement bar — exactly three short lines, one per icon. */
+  /** Announcement bar — genuine shopping benefits only, no invented claims. */
   announcement: [
     'Cash on Delivery on every order',
     'Flat delivery fee on every order',
-    'Manage your orders from your account',
   ],
 
   /** Hero copy (used by the home page). */
   hero: {
-    pill: 'NEW COLLECTION',
-    titleLine1: 'Everyday style,',
-    titleLine2: 'made simple.',
+    eyebrow: 'THE EVERYDAY EDIT',
+    title: 'Style that feels like you.',
     subtitle:
-      'Clothing and lifestyle essentials with Cash on Delivery and flat-fee delivery.',
-    primaryCta: { label: 'Shop Now', href: '/products' },
-    secondaryCta: { label: 'Explore Collections', href: '/products?sort=newest' },
+      'Discover effortless clothing and lifestyle essentials designed for everyday living.',
+    primaryCta: { label: 'Shop Collection', href: '/products' },
+    secondaryCta: { label: 'Explore New Arrivals', href: '/products?sort=newest' },
   },
 
-  /** Promo banner copy (home page). */
-  promo: {
-    pill: 'JUST ARRIVED',
-    title: 'Explore the collection',
-    text: 'Browse clothing and everyday lifestyle products.',
-    cta: { label: 'Shop New Arrivals', href: '/products?sort=newest' },
-    badge: 'New in',
+  /** Editorial campaign block (home page). */
+  editorial: {
+    eyebrow: 'CURATED FOR EVERYDAY',
+    title: 'Elevate your everyday.',
+    text: 'Discover versatile pieces that fit naturally into your lifestyle.',
+    cta: { label: 'Explore the Collection', href: '/products' },
   },
 
-  /** Trust strip + hero features — every claim here is true for this store. */
+  /** Trust strip + support block — every claim here is true for this store. */
   trust: [
     { icon: 'cod', title: 'Cash on Delivery', text: 'Pay in cash when your order arrives.' },
-    { icon: 'exchange', title: 'Order history', text: 'View orders from your account.' },
     { icon: 'shield', title: 'Secure Checkout', text: 'Your details stay protected.' },
-    { icon: 'support', title: 'Support', text: 'We are happy to help.' },
+    { icon: 'orders', title: 'Order History', text: 'Track order status from your account.' },
+    { icon: 'support', title: 'Customer Support', text: 'We are happy to help with your orders.' },
   ] as TrustItem[],
 
   trustStrip: {
     title: 'Shop with confidence',
   },
 
-  /** Contact strip (replaces any newsletter row). */
-  contactStrip: {
-    text: "Questions about an order? We're here to help.",
-    cta: { label: 'Contact us', href: '/contact' },
+  /** Support callout inside the trust section (replaces any newsletter row). */
+  support: {
+    title: 'Need a little help?',
+    text: "We're here to help with your orders and shopping questions.",
+    cta: { label: 'Contact Us', href: '/contact' },
   },
 
   checkout: {
@@ -125,7 +123,7 @@ export const site = {
   footer: {
     /** Two-line brand blurb. */
     description:
-      'Clothing and everyday lifestyle products, kept simple. Cash on Delivery and flat-fee delivery.',
+      'Clothing and everyday lifestyle essentials designed for everyday living. Cash on Delivery and flat-fee delivery on every order.',
     columns: [
       {
         title: 'Shop',

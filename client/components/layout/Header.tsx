@@ -18,17 +18,18 @@ import { cn } from '@/lib/utils/cn';
 
 /**
  * Mobile row (below md): [menu] [centred wordmark] [account, cart].
- * Desktop row (md+): the original flex layout with the logo on the left.
+ * Desktop row (md+): the logo on the left, navigation after it.
  */
 const rowClass =
-  'mx-auto grid h-[72px] max-w-[1280px] grid-cols-[44px_1fr_88px] items-center gap-2 px-4 sm:px-10 md:flex md:gap-3';
+  'page-shell grid h-[60px] grid-cols-[44px_1fr_88px] items-center gap-2 md:flex md:h-[76px] md:gap-4';
 const focusClass =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-/** 44×44px minimum touch target for the header icon buttons. */
-const iconButtonClass = 'flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-tile';
+/** 44×44px minimum touch target for the header icon buttons on mobile. */
+const iconButtonClass =
+  'flex size-11 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-canvas md:size-10';
 /** Desktop-only icon button (search lives in the mobile menu panel below md). */
 const iconButtonDesktopClass =
-  'hidden size-11 shrink-0 items-center justify-center rounded-full hover:bg-tile md:flex';
+  'hidden size-10 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-canvas md:flex';
 
 export function Header() {
   const { user, loading, logout } = useAuth();
@@ -114,28 +115,32 @@ export function Header() {
         {/* Mobile: centred wordmark on one line (never truncated). The brand mark
             is dropped below 360px so the full name still fits at 320px. */}
         <div className="flex min-w-0 justify-center md:hidden">
-          <Link href="/" className={cn('flex min-w-0 items-center gap-2', focusClass)}>
-            <span className="hidden size-7 shrink-0 items-center justify-center rounded-lg bg-brand text-white min-[360px]:flex">
+          <Link href="/" className={cn('flex min-h-11 min-w-0 items-center gap-2', focusClass)}>
+            <span className="hidden size-7 shrink-0 items-center justify-center rounded-md bg-forest text-white min-[360px]:flex">
               <BagIcon className="size-4" />
             </span>
-            <span className="whitespace-nowrap text-[17px] font-bold leading-none tracking-tight text-ink">
+            <span className="whitespace-nowrap font-display text-[17px] font-bold leading-none tracking-[-0.02em] text-forest">
               {site.name}
             </span>
           </Link>
         </div>
 
-        {/* Desktop (md+): logo mark + wordmark + tagline, on the left. */}
+        {/* Desktop (md+): brand mark + wordmark + tagline, on the left. */}
         <Link href="/" className={cn('hidden items-center gap-2.5 md:flex', focusClass)}>
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-forest text-white">
             <BagIcon className="size-4" />
           </span>
           <span className="flex flex-col leading-none">
-            <span className="text-xl font-bold tracking-tight text-ink">{site.name}</span>
-            <span className="mt-1 text-[10px] font-medium text-muted">{site.tagline}</span>
+            <span className="font-display text-[19px] font-bold tracking-[-0.02em] text-forest">
+              {site.name}
+            </span>
+            <span className="mt-1.5 hidden text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted lg:block">
+              {site.tagline}
+            </span>
           </span>
         </Link>
         {/* Center (desktop): main navigation. */}
-        <nav aria-label="Main" className="ml-8 hidden items-center gap-8 lg:flex">
+        <nav aria-label="Main" className="ml-6 hidden items-center gap-7 lg:flex">
           {site.nav.map((link) => {
             const active = isActive(link.href);
             return (
@@ -144,15 +149,19 @@ export function Header() {
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative py-1 text-sm font-medium transition-colors',
+                  'relative py-2 text-[12px] font-semibold uppercase tracking-[0.1em] transition-colors',
                   focusClass,
                   active ? 'text-brand' : 'text-ink hover:text-brand',
                 )}
               >
                 {link.label}
-                {active ? (
-                  <span aria-hidden="true" className="absolute inset-x-0 -bottom-1 h-0.5 bg-brand" />
-                ) : null}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-x-0 -bottom-0.5 h-px origin-left bg-brand transition-transform duration-200',
+                    active ? 'scale-x-100' : 'scale-x-0',
+                  )}
+                />
               </Link>
             );
           })}
@@ -191,13 +200,13 @@ export function Header() {
                 <div
                   role="menu"
                   aria-label="Account"
-                  className="absolute right-0 top-full z-50 mt-2 w-52 rounded-2xl border border-line bg-surface p-1.5"
+                  className="absolute right-0 top-full z-50 mt-2 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg"
                 >
                   <Link
                     role="menuitem"
                     href="/account"
                     onClick={() => setAccountOpen(false)}
-                    className={cn('block rounded-xl px-3 py-2 text-sm text-ink hover:bg-tile', focusClass)}
+                    className={cn('block rounded-md px-3 py-2 text-sm text-ink hover:bg-canvas', focusClass)}
                   >
                     Profile
                   </Link>
@@ -205,7 +214,7 @@ export function Header() {
                     role="menuitem"
                     href="/orders"
                     onClick={() => setAccountOpen(false)}
-                    className={cn('block rounded-xl px-3 py-2 text-sm text-ink hover:bg-tile', focusClass)}
+                    className={cn('block rounded-md px-3 py-2 text-sm text-ink hover:bg-canvas', focusClass)}
                   >
                     Orders
                   </Link>
@@ -214,7 +223,7 @@ export function Header() {
                       role="menuitem"
                       href="/admin"
                       onClick={() => setAccountOpen(false)}
-                      className={cn('block rounded-xl px-3 py-2 text-sm text-ink hover:bg-tile', focusClass)}
+                      className={cn('block rounded-md px-3 py-2 text-sm text-ink hover:bg-canvas', focusClass)}
                     >
                       Admin dashboard
                     </Link>
@@ -223,7 +232,7 @@ export function Header() {
                     type="button"
                     role="menuitem"
                     onClick={() => void handleLogout()}
-                    className={cn('block w-full rounded-xl px-3 py-2 text-left text-sm text-danger hover:bg-tile', focusClass)}
+                    className={cn('block w-full rounded-md px-3 py-2 text-left text-sm text-danger hover:bg-canvas', focusClass)}
                   >
                     Log out
                   </button>
@@ -249,7 +258,7 @@ export function Header() {
             {itemCount > 0 ? (
               <span
                 aria-hidden="true"
-                className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-[3px] text-[10px] font-medium leading-none text-white"
+                className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-forest px-[3px] text-[10px] font-semibold leading-none text-white"
               >
                 {itemCount > 99 ? '99+' : itemCount}
               </span>
@@ -263,7 +272,7 @@ export function Header() {
         id="header-search-panel"
         className={cn('border-t border-line bg-surface', searchOpen ? 'block' : 'hidden')}
       >
-        <div className="mx-auto max-w-[1280px] px-4 py-3 sm:px-10">
+        <div className="page-shell py-4">
           <form role="search" onSubmit={onSearch}>
             <label htmlFor="header-search" className="sr-only">
               Search products
@@ -275,7 +284,7 @@ export function Header() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search products…"
               className={cn(
-                'h-10 w-full rounded-full border border-line bg-tile px-4 text-sm text-ink placeholder:text-muted',
+                'h-11 w-full rounded-full border border-line bg-canvas px-5 text-sm text-ink placeholder:text-muted',
                 focusClass,
               )}
             />
@@ -283,14 +292,19 @@ export function Header() {
         </div>
       </div>
 
-      {/* Mobile menu: same links, search and account. */}
+      {/* Mobile menu: same links, search and account. Closed = max-h 0 +
+          overflow hidden (unreachable by keyboard); open = scrollable so a
+          short viewport never clips the last link. Links are py-3 → 44 px. */}
       <div
-        className={cn('border-t border-line bg-surface md:hidden', mobileOpen ? 'block' : 'hidden')}
+        className={cn(
+          'border-t border-line bg-surface transition-[max-height,visibility] duration-200 ease-out md:hidden',
+          mobileOpen ? 'visible max-h-[85vh] overflow-y-auto' : 'invisible max-h-0 overflow-hidden',
+        )}
         id="mobile-nav"
       >
-        <nav aria-label="Mobile navigation" className="flex flex-col gap-1 px-4 py-3">
+        <nav aria-label="Mobile navigation" className="flex flex-col gap-1 px-4 py-4">
           {/* Search lives here on mobile (the header icon is desktop-only). */}
-          <form role="search" onSubmit={onSearch} className="mb-2">
+          <form role="search" onSubmit={onSearch} className="mb-3">
             <label htmlFor="mobile-search" className="sr-only">
               Search products
             </label>
@@ -301,7 +315,7 @@ export function Header() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search products…"
               className={cn(
-                'h-11 w-full rounded-full border border-line bg-tile px-4 text-sm text-ink placeholder:text-muted',
+                'h-11 w-full rounded-full border border-line bg-canvas px-4 text-sm text-ink placeholder:text-muted',
                 focusClass,
               )}
             />
@@ -314,29 +328,29 @@ export function Header() {
               onClick={() => setMobileOpen(false)}
               aria-current={isActive(link.href) ? 'page' : undefined}
               className={cn(
-                'rounded-xl px-3 py-2 text-sm hover:bg-tile',
+                'rounded-md px-3 py-3 text-sm transition-colors hover:bg-canvas',
                 focusClass,
-                isActive(link.href) ? 'font-medium text-brand' : 'text-ink',
+                isActive(link.href) ? 'font-semibold text-brand' : 'text-ink',
               )}
             >
               {link.label}
             </Link>
           ))}
 
-          <div className="mt-2 border-t border-line pt-2">
+          <div className="mt-3 border-t border-line pt-3">
             {loading ? null : user ? (
               <>
                 <Link
                   href="/account"
                   onClick={() => setMobileOpen(false)}
-                  className={cn('block rounded-xl px-3 py-2 text-sm text-ink hover:bg-tile', focusClass)}
+                  className={cn('block rounded-md px-3 py-3 text-sm text-ink hover:bg-canvas', focusClass)}
                 >
                   My account
                 </Link>
                 <Link
                   href="/orders"
                   onClick={() => setMobileOpen(false)}
-                  className={cn('block rounded-xl px-3 py-2 text-sm text-ink hover:bg-tile', focusClass)}
+                  className={cn('block rounded-md px-3 py-3 text-sm text-ink hover:bg-canvas', focusClass)}
                 >
                   Orders
                 </Link>
@@ -344,7 +358,7 @@ export function Header() {
                   <Link
                     href="/admin"
                     onClick={() => setMobileOpen(false)}
-                    className={cn('block rounded-xl px-3 py-2 text-sm text-ink hover:bg-tile', focusClass)}
+                    className={cn('block rounded-md px-3 py-3 text-sm text-ink hover:bg-canvas', focusClass)}
                   >
                     Admin dashboard
                   </Link>
@@ -352,7 +366,7 @@ export function Header() {
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
-                  className={cn('block w-full rounded-xl px-3 py-2 text-left text-sm text-danger hover:bg-tile', focusClass)}
+                  className={cn('block w-full rounded-md px-3 py-3 text-left text-sm text-danger hover:bg-canvas', focusClass)}
                 >
                   Log out
                 </button>
@@ -362,14 +376,14 @@ export function Header() {
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
-                  className={cn('block rounded-xl px-3 py-2 text-sm font-medium text-ink hover:bg-tile', focusClass)}
+                  className={cn('block rounded-md px-3 py-3 text-sm font-semibold text-ink hover:bg-canvas', focusClass)}
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileOpen(false)}
-                  className={cn('block rounded-xl px-3 py-2 text-sm text-muted hover:bg-tile hover:text-ink', focusClass)}
+                  className={cn('block rounded-md px-3 py-3 text-sm text-muted hover:bg-canvas hover:text-ink', focusClass)}
                 >
                   Create account
                 </Link>
