@@ -17,8 +17,9 @@ coverage
 # Logs
 *.log
 
-# Lock file
-package-lock.json
+# Lock files — application lockfiles (client/, server/) are tracked for
+# reproducible installs; an accidental project-root lockfile stays ignored.
+/package-lock.json
 
 # Env files — keep examples tracked
 .env
