@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { Spinner } from '@/components/ui/Spinner';
 import { acceptTrackingConsent, rejectTrackingConsent } from '@/lib/consent/consent-actions';
+import { site } from '@/config/site';
 import {
   readConsent,
   subscribeConsent,
@@ -158,7 +159,16 @@ export function PrivacyPreferences() {
         withdrawal is also sent to the server; while that save has not succeeded the server may
         still accept events recorded in this browser, so if it fails we show a notice and you can
         retry. Behavioral activity records are scheduled for automatic expiration after 90 days
-        and are not deleted earlier by this switch.
+        and are not deleted earlier by this switch. To ask us to delete your stored activity
+        earlier, use our{' '}
+        <Link href="/contact" className="underline">
+          contact page
+        </Link>{' '}
+        or email{' '}
+        <a href={`mailto:${site.contact.email}`} className="underline">
+          {site.contact.email}
+        </a>
+        .
       </p>
     </div>
   );

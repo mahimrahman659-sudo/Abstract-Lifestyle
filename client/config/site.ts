@@ -180,9 +180,10 @@ export const site = {
   // OWNER: confirm — replace '#' with the real profile URLs (or remove unused ones).
   socials: [] as SocialLink[],
 
-  // OWNER: confirm — real support email and hours before launch.
+  // Official support channel — monitored inbox confirmed by the owner.
+  // Support hours are intentionally unset until the owner supplies them.
   contact: {
-    email: '',
+    email: 'mahimrahman659@gmail.com',
     hours: '',
   },
 };

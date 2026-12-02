@@ -35,7 +35,7 @@ each section before exposing the store to real customers.
 
 ### Vercel (client)
 
-The client is a **monorepo subdirectory** (`client/`). After importing the Git repo into a Vercel project, set **Project Settings → Build and Deployment → Root Directory = `client`** — otherwise `vercel build` runs against the repo root `package.json` and fails with `No Next.js version detected` (the root file has no `next` dependency; the app lives in `client/`). This is a dashboard setting; `vercel.json` cannot set it.
+The client is a **monorepo subdirectory** (`client/`). After importing the Git repo into a Vercel project, set **Project Settings → Build and Deployment → Root Directory = `client`** — otherwise `vercel build` runs against the repo root `package.json` and fails with `No Next.js version detected` (the root file has no `next` dependency; the app lives in `client/`). This is a dashboard setting; `vercel.json` cannot set it. With the committed `client/package-lock.json`, also set **Install Command = `npm ci`** (see the rollout note in the Render section) for byte-reproducible installs.
 
 The Express API (`server/`) is **not** part of the Vercel deployment — host it separately (e.g. Render/Railway/Fly) and set `API_URL` in the Vercel project to that origin so the client's `/api/*` rewrites reach it. Set the client env table above (Production) in the Vercel project; at minimum `API_URL` and `NEXT_PUBLIC_SITE_URL`.
 
@@ -46,12 +46,19 @@ New Web Service → connect the repo, then:
 | Field | Value |
 |---|---|
 | Root Directory | `server` |
-| Build Command | `npm install --include=dev && npm run build` |
+| Build Command | `npm ci --include=dev && npm run build` |
 | Start Command | `npm start` |
 | Health Check Path | `/api/health` |
 | Region | any (pick one near the MongoDB cluster) |
 
-The `--include=dev` flag is required: `NODE_ENV=production` (set as a service env var) makes a plain `npm install` skip devDependencies, and the build needs `typescript` + `@types/node` (`tsc` fails with `TS2688: Cannot find type definition file for 'node'` otherwise). The repo does not commit `package-lock.json`, so Render resolves dependencies fresh on every deploy.
+The `--include=dev` flag is required: `NODE_ENV=production` (set as a service env var) makes a plain install skip devDependencies, and the build needs `typescript` + `@types/node` (`tsc` fails with `TS2688: Cannot find type definition file for 'node'` otherwise).
+
+**Reproducible installs:** the repository commits `client/package-lock.json` and `server/package-lock.json` (a project-root lockfile stays git-ignored), so builds install the exact reviewed dependency graph:
+
+- **Render** Build Command: `npm ci --include=dev && npm run build`
+- **Vercel** Install Command: `npm ci` (Root Directory `client` as above)
+
+Rollout requirements: switch each dashboard command to its `npm ci` form **only when deploying a revision that already contains the lockfiles** — `npm ci` fails if no lockfile exists. The merge that introduces the lockfiles may deploy safely under the previous `npm install` commands (npm honours a present lockfile); update the commands promptly afterwards — or in the same maintenance window — so subsequent builds are byte-reproducible.
 
 Set the **server** env table above (Production) in the Render dashboard; `TRUST_PROXY=1` is mandatory (Render proxies all traffic) and `PORT` is injected by Render — do not set it. Allow Render's outbound IPs in MongoDB Atlas Network Access. After the first deploy, run the seed once (`npm run seed:prod -- --admin-only`, or locally against the prod `MONGODB_URI`) unless the database is already seeded. Finally set `API_URL` in Vercel to the Render service URL (`https://<name>.onrender.com`) and redeploy the Vercel project; set `CLIENT_ORIGIN` on Render to the Vercel origin.
 

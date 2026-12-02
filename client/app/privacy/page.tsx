@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { site } from "@/config/site";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -53,6 +54,20 @@ export default function PrivacyPage() {
             Privacy preferences
           </a>
           . Declining never affects shopping, accounts or checkout.
+        </p>
+        <p>
+          You can ask us to delete your stored activity at any time using our{' '}
+          <a href="/contact" className="text-brand hover:underline">
+            contact page
+          </a>
+          , or by emailing{' '}
+          <a
+            href={`mailto:${site.contact.email}`}
+            className="text-brand hover:underline"
+          >
+            {site.contact.email}
+          </a>
+          , and we will remove it.
         </p>
       </div>
     </div>
