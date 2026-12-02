@@ -6,11 +6,13 @@ import {
   mergeCartSchema,
   updateCartItemSchema,
 } from '../schemas/cart.schema.js';
+import { addressSchema } from '../schemas/user.schema.js';
 import {
   addItem,
   clearCart,
   getCart,
   mergeGuestItems,
+  quoteShipping,
   removeItem,
   updateItem,
 } from '../services/cart.service.js';
@@ -48,4 +50,15 @@ export const mergeCartHandler: RequestHandler = async (req, res) => {
   const input = mergeCartSchema.parse(req.body);
   const user = getAuthUser(req);
   res.status(200).json(await mergeGuestItems(user._id, input.items));
+};
+
+/**
+ * Server-authoritative shipping quote for a validated delivery address.
+ * The fee/zone/ETA/total are derived exclusively from server configuration —
+ * the body carries the address only, never a fee or zone flag.
+ */
+export const quoteShippingHandler: RequestHandler = async (req, res) => {
+  const address = addressSchema.parse(req.body);
+  const user = getAuthUser(req);
+  res.status(200).json(await quoteShipping(user._id, address));
 };

@@ -9,11 +9,17 @@ import type {
 import { apiFetch } from './client';
 
 export interface CreateOrderPayload {
-  /** Client-generated UUID — idempotency key for safe checkout retries. */
+  /** Client-generated UUID - idempotency key for safe checkout retries. */
   checkoutId: string;
   paymentMethod: PaymentMethod;
   shippingAddressId?: string;
   shippingAddress?: AddressPayload;
+  /**
+   * Final payable total the customer reviewed (integer poisha). The server
+   * recomputes authoritatively and rejects a mismatch (SHIPPING_QUOTE_STALE)
+   * so a stale shipping quote can never be charged silently.
+   */
+  expectedTotal?: number;
 }
 
 export const orderApi = {

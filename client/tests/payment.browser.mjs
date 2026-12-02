@@ -158,6 +158,8 @@ async function fixture(test, options = {}) {
     order: options.order ?? makeOrder(),
     methods: options.methods ?? enabledMethods,
     manualPaymentsUnavailable: options.manualPaymentsUnavailable ?? false,
+    cart: options.cart ?? cart,
+    quote: options.quote ?? null,
   };
   await context.route('**/*', (route) =>
     new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort(),
@@ -167,7 +169,9 @@ async function fixture(test, options = {}) {
     const url = new URL(request.url());
     let body = {};
     if (url.pathname === '/api/auth/me') body = { user: customer };
-    else if (url.pathname === '/api/cart') body = cart;
+    else if (url.pathname === '/api/cart/shipping-quote' && request.method() === 'POST') {
+      body = state.quote ?? {};
+    } else if (url.pathname === '/api/cart') body = state.cart;
     else if (url.pathname === '/api/users/me/addresses') body = { items: customer.addresses };
     else if (url.pathname === '/api/notifications') body = { items: [] };
     else if (url.pathname === '/api/payments/methods') {
@@ -240,6 +244,59 @@ describe('Phase 2 payment browser regressions', () => {
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     assert.ok(overflow <= 1, `checkout overflow ${overflow}px`);
+  });
+
+  it('zone mode: shows delivery zone, estimate and final COD total from the server quote', async (t) => {
+    const zoneCart = {
+      ...cart,
+      shippingFee: null,
+      total: null,
+      shippingQuoteRequired: true,
+    };
+    const zoneQuote = {
+      mode: 'zone',
+      zone: 'inside_dhaka',
+      zoneLabel: 'Inside Dhaka',
+      shippingFee: 8000,
+      etaDays: { min: 1, max: 3 },
+      subtotal: 10000,
+      total: 18000,
+    };
+    const { page } = await fixture(t, {
+      cart: zoneCart,
+      quote: zoneQuote,
+      order: makeOrder({ paymentMethod: 'cod' }),
+    });
+    const orderPosts = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/orders') && request.method() === 'POST') {
+        orderPosts.push(request.postDataJSON());
+      }
+    });
+    await page.goto(new URL('/checkout', base).href);
+    // The customer's default saved address (with city) is auto-selected, so
+    // the server quote resolves from the saved structured address.
+    // At mobile width the summary is collapsed — expand it to assert the quote.
+    await page.getByRole('button', { name: /Order summary/ }).first().click();
+    await page.getByText('Inside Dhaka', { exact: true }).first().waitFor({ timeout: 15000 });
+    await page.getByText('1–3 days', { exact: true }).first().waitFor({ timeout: 15000 });
+    await page.getByText('৳80', { exact: true }).first().waitFor({ timeout: 15000 });
+    await page.getByText('৳180', { exact: true }).first().waitFor({ timeout: 15000 });
+    // Operational address verification is stated up-front (phone or WhatsApp).
+    await page
+      .getByText(/confirm your delivery address by phone or WhatsApp/)
+      .first()
+      .waitFor({ timeout: 15000 });
+    // Submit: payload carries only the reviewed total — never a client fee/zone.
+    await page.getByRole('button', { name: /Place order/ }).first().click();
+    await page.waitForTimeout(1500);
+    assert.equal(orderPosts.length, 1, 'exactly one order submission');
+    assert.equal(orderPosts[0].expectedTotal, 18000);
+    assert.equal(orderPosts[0].shippingAddressId, '64b000000000000000000011');
+    assert.ok(!('shippingFee' in orderPosts[0]), 'no client-supplied fee');
+    assert.ok(!('zone' in orderPosts[0]), 'no client-supplied zone');
+    // Approved confirmation wording is shown for COD orders.
+    await page.getByText(/phone or WhatsApp/).first().waitFor({ timeout: 10000 });
   });
 
   it('shows the manual proof form and pending state', async (t) => {

@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express';
 import { getDeploymentCapabilities } from '../config/db.js';
 import { getPaymentIndexReadiness } from '../config/payment-index.js';
 import { getActivityIndexReadiness } from '../config/activity-index.js';
+import { buildShippingConfigView, loadShippingConfig } from '../config/shipping-zones.js';
 
 /** True only when the default connection is open AND MongoDB answers a ping. */
 const isDatabaseReady = async (): Promise<boolean> => {
@@ -37,3 +38,15 @@ export const getHealth: RequestHandler = async (_req, res) => {
     ...(activityIndex.required ? { activityIndex: activityIndexReady } : {}),
   });
 };
+
+/**
+ * Public storefront shipping configuration (read-only, no auth).
+ * Lets the policy page advertise exactly the rates checkout will charge:
+ * specific prices/ETAs only while zone pricing is active (configured AND
+ * mapping-approved); otherwise the storefront says the fee is shown at
+ * checkout — never advertising inactive rates.
+ */
+export const getShippingConfigHandler: RequestHandler = (_req, res) => {
+  res.status(200).json(buildShippingConfigView(loadShippingConfig()));
+};
+

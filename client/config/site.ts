@@ -78,14 +78,12 @@ export const site = {
   },
 
   checkout: {
-    // OWNER: confirm — only keep this line if the store really calls every
-    // customer to confirm Cash on Delivery orders.
-    callConfirmation: 'We will call you on {phone} to confirm your order.',
-    // OWNER: confirm — these are statements of fact about the store's process,
-    // not marketing claims. Adjust or remove any that do not match reality.
+    // Approved confirmation wording (owner,2026-12-02): phone or WhatsApp
+    // contact before dispatch. No deadline, number or courier is implied.
+    callConfirmation: 'Our team will contact you by phone or WhatsApp to confirm your order before dispatch.',
     confirmationTitle: 'Thank you — your order is placed.',
     whatHappensNext: [
-      'We call you on the phone number you gave us to confirm the order before dispatch.',
+      'Our team will contact you by phone or WhatsApp to confirm your order before dispatch.',
       'You pay cash to the delivery person when the order arrives.',
       'You can cancel this order while it is pending or processing, before shipment.',
     ],
@@ -181,9 +179,9 @@ export const site = {
   socials: [] as SocialLink[],
 
   // Official support channel — monitored inbox confirmed by the owner.
-  // Support hours are intentionally unset until the owner supplies them.
+  // Hours: owner-approved daily10:00–22:00 Bangladesh time (2026-12-02).
   contact: {
     email: 'mahimrahman659@gmail.com',
-    hours: '',
+    hours: 'Daily,10:00 AM –10:00 PM (Bangladesh time)',
   },
 };

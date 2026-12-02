@@ -18,9 +18,26 @@ export interface CartItemView {
 export interface CartView {
   items: CartItemView[];
   subtotal: number;
-  /** Flat fee from SHIPPING_FEE env (poisha) — always read from the server. */
+  /**
+   * Zone mode: null — the charge depends on the validated delivery address and
+   * is quoted by the server (POST /cart/shipping-quote). Legacy transition
+   * mode: the flat configured fee. Server-authoritative in both modes.
+   */
+  shippingFee: number | null;
+  /** subtotal + shippingFee when known; null while a zone quote is required. */
+  total: number | null;
+  /** True when zone mode is active: checkout must obtain an address quote. */
+  shippingQuoteRequired: boolean;
+}
+
+/** Server-authoritative shipping quote for a validated delivery address. */
+export interface ShippingQuoteView {
+  mode: 'zone';
+  zone: 'inside_dhaka' | 'outside_dhaka';
+  zoneLabel: string;
   shippingFee: number;
-  /** subtotal + shippingFee. */
+  etaDays: { min: number; max: number };
+  subtotal: number;
   total: number;
 }
 

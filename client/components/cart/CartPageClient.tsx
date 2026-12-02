@@ -314,20 +314,37 @@ export function CartPageClient() {
           </dd>
         </div>
         {!isGuest && serverCart ? (
-          <>
-            <div className="flex justify-between">
-              <dt className="text-muted">Shipping</dt>
-              <dd className="font-medium text-ink">
-                <Price poisha={serverCart.shippingFee} />
-              </dd>
-            </div>
-            <div className="flex justify-between border-t border-line pt-2 text-base">
-              <dt className="font-semibold text-ink">Total</dt>
-              <dd className="font-semibold text-ink">
-                <Price poisha={serverCart.total} />
-              </dd>
-            </div>
-          </>
+          serverCart.shippingQuoteRequired ? (
+            // Zone mode: the delivery charge needs a validated address and is
+            // quoted on the checkout page — never show a guessed total here.
+            <>
+              <div className="flex justify-between">
+                <dt className="text-muted">Shipping</dt>
+                <dd className="text-xs font-medium text-muted">Calculated at checkout</dd>
+              </div>
+              <div className="flex justify-between border-t border-line pt-2 text-base">
+                <dt className="font-semibold text-ink">Subtotal</dt>
+                <dd className="font-semibold text-ink">
+                  <Price poisha={serverCart.subtotal} />
+                </dd>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between">
+                <dt className="text-muted">Shipping</dt>
+                <dd className="font-medium text-ink">
+                  <Price poisha={serverCart.shippingFee ?? 0} />
+                </dd>
+              </div>
+              <div className="flex justify-between border-t border-line pt-2 text-base">
+                <dt className="font-semibold text-ink">Total</dt>
+                <dd className="font-semibold text-ink">
+                  <Price poisha={serverCart.total ?? 0} />
+                </dd>
+              </div>
+            </>
+          )
         ) : (
           <p className="text-xs text-muted">Shipping is calculated at checkout after you sign in.</p>
         )}

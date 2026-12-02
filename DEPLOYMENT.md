@@ -14,7 +14,9 @@ each section before exposing the store to real customers.
 | `MONGODB_URI` | Atlas connection string with a **dedicated database user** limited to this database; never the admin user |
 | `JWT_SECRET` | 32+ random characters (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`). The API **refuses to start** if shorter |
 | `CLIENT_ORIGIN` | Exact public storefront origin (e.g. `https://shop.example.com`) — CORS is locked to it |
-| `SHIPPING_FEE` | Flat fee in poisha (integer; `0` = free shipping) |
+| `SHIPPING_FEE` | **Deprecated (transition only)** — legacy flat fee in poisha while the zone fees below are unset |
+| `SHIPPING_FEE_INSIDE_DHAKA` / `SHIPPING_FEE_OUTSIDE_DHAKA` | Approved two-zone fees in poisha (`8000` / `13000`). Setting **both** activates zone-mode checkout (validated-address quotes). A present-but-invalid value fails order/quote APIs with `SHIPPING_CONFIG_INVALID` — there is no silent fallback |
+| `SHIPPING_ZONES_MAPPING_APPROVED` / `SHIPPING_INSIDE_DHAKA_KEYS` | Owner-approved inside-Dhaka mapping (`true` + normalized comma-separated city keys). **Until both are set with the fees, zone mode blocks order submission (`UNRESOLVED_DELIVERY_ZONE`) — configure all four together only after the mapping is approved** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Used by the seed script. The API refuses to start if `ADMIN_PASSWORD` is weak (12+ chars, not "change-me"/"password"/the email) |
 | `TRUST_PROXY` | `1` when running behind one reverse proxy / PaaS router. **The API refuses to start in production when this is unset** |
 | `API_RATE_LIMIT_PER_MIN` | Global per-IP API limit (default 300/min) |
