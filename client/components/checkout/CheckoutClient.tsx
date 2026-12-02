@@ -15,11 +15,12 @@ import { Notice } from '@/components/ui/Notice';
 import { Price } from '@/components/ui/Price';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ApiError } from '@/lib/api/client';
+import { cartApi } from '@/lib/api/cart';
 import { orderApi, type CreateOrderPayload } from '@/lib/api/order';
 import { trackEvent } from '@/components/providers/ActivityTracker';
 import { paymentApi } from '@/lib/api/payment';
 import { userApi } from '@/lib/api/user';
-import type { Address, PaymentMethod, PublicPaymentMethod } from '@/lib/types';
+import type { Address, PaymentMethod, PublicPaymentMethod, ShippingQuoteView } from '@/lib/types';
 import {
   cleanAddressPayload,
   validateAddress,
@@ -50,12 +51,23 @@ const emptyAddress: AddressFormValues = {
 };
 
 /** Field order used by the error summary and focus handling. */
-const FIELD_ORDER: Array<keyof AddressFormValues> = ['fullName', 'phone', 'line1'];
+const FIELD_ORDER: Array<keyof AddressFormValues> = ['fullName', 'phone', 'line1', 'city'];
 const FIELD_LABELS: Partial<Record<keyof AddressFormValues, string>> = {
   fullName: 'Full name',
   phone: 'Phone number',
   line1: 'Address',
+  city: 'City / district',
 };
+
+/**
+ * Server-authoritative shipping quote state (zone mode only).
+ * `idle` also covers legacy flat-fee mode where no quote is required.
+ */
+type QuoteState =
+  | { status: 'idle' }
+  | { status: 'pending' }
+  | { status: 'ready'; data: ShippingQuoteView }
+  | { status: 'unresolved' | 'error'; message: string };
 
 export function CheckoutClient() {
   const router = useRouter();
@@ -94,6 +106,11 @@ export function CheckoutClient() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodsState>({ status: 'loading' });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [manualPaymentsUnavailable, setManualPaymentsUnavailable] = useState(false);
+  const [quote, setQuote] = useState<QuoteState>({ status: 'idle' });
+  // Bumped when a stale quote must be re-fetched (e.g., server total changed).
+  const [quoteNonce, setQuoteNonce] = useState(0);
+  // Monotonic sequence so a slow quote response can never overwrite a newer one.
+  const quoteSeqRef = useRef(0);
 
   // Restore an in-session draft (name/phone/address only) after mount.
   useEffect(() => {
@@ -258,6 +275,87 @@ export function CheckoutClient() {
     })();
   }, [user?.name]);
 
+  // Zone mode: obtain the server-authoritative shipping quote whenever the
+  // validated delivery address (new form or selected saved address) or the
+  // cart subtotal changes. All state writes happen inside the debounced
+  // timer/async callbacks (never synchronously in the effect body); the
+  // sequence guard ensures a slow response can never overwrite a newer one.
+  useEffect(() => {
+    if (!serverCart?.shippingQuoteRequired) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      let payload: AddressFormValues | null = null;
+      if (selection === 'new') {
+        const errors = validateAddress(addressValues, { requireCity: true });
+        const blocked = FIELD_ORDER.some((field) => errors[field]);
+        if (blocked) {
+          setQuote({ status: 'idle' });
+          return;
+        }
+        payload = cleanAddressPayload(addressValues);
+      } else {
+        const saved = addresses.status === 'success'
+          ? (addresses.items.find((item) => item._id === selection) ?? null)
+          : null;
+        if (!saved || !saved.city || !saved.city.trim()) {
+          // Saved address without a structured city cannot be zoned — ask for a
+          // new address instead of guessing a fee.
+          setQuote({
+            status: 'unresolved',
+            message: 'This saved address has no city/district. Use a new address to calculate delivery.',
+          });
+          return;
+        }
+        payload = cleanAddressPayload({
+          fullName: saved.fullName,
+          phone: saved.phone,
+          line1: saved.line1,
+          line2: saved.line2 ?? '',
+          city: saved.city,
+          state: saved.state ?? '',
+          postalCode: saved.postalCode ?? '',
+          country: saved.country ?? '',
+        });
+      }
+      const seq = ++quoteSeqRef.current;
+      setQuote({ status: 'pending' });
+      void (async () => {
+        try {
+          const data = await cartApi.quoteShipping(payload as AddressFormValues);
+          if (quoteSeqRef.current !== seq) return;
+          setQuote({ status: 'ready', data });
+        } catch (error) {
+          if (quoteSeqRef.current !== seq) return;
+          if (error instanceof ApiError && error.code === 'UNRESOLVED_DELIVERY_ZONE') {
+            setQuote({ status: 'unresolved', message: error.message });
+          } else if (error instanceof ApiError && error.code === 'SHIPPING_CONFIG_INVALID') {
+            setQuote({
+              status: 'error',
+              message: 'Delivery charges are temporarily unavailable. Please try again shortly.',
+            });
+          } else {
+            setQuote({
+              status: 'error',
+              message: error instanceof ApiError
+                ? error.message
+                : 'Could not calculate delivery. Please try again.',
+            });
+          }
+        }
+      })();
+    }, 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    serverCart?.shippingQuoteRequired,
+    serverCart?.subtotal,
+    selection,
+    addressValues,
+    addresses,
+    quoteNonce,
+  ]);
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (inFlightRef.current) {
@@ -269,6 +367,19 @@ export function CheckoutClient() {
     setConflictDetails([]);
     setRetryNote(null);
 
+    // Zone mode: never submit without a ready server quote (final payable
+    // amount must be visible before submission — stale quotes are rejected
+    // server-side via expectedTotal).
+    const zoneMode = serverCart?.shippingQuoteRequired === true;
+    if (zoneMode && quote.status !== 'ready') {
+      setFormError(
+        quote.status === 'unresolved' || quote.status === 'error'
+          ? quote.message
+          : 'Confirm your delivery address to see the final payable amount.',
+      );
+      return;
+    }
+
     if (!checkoutIdRef.current) {
       checkoutIdRef.current = crypto.randomUUID();
     }
@@ -276,10 +387,14 @@ export function CheckoutClient() {
     const payload: CreateOrderPayload = {
       checkoutId: checkoutIdRef.current,
       paymentMethod,
+      expectedTotal:
+        zoneMode && quote.status === 'ready'
+          ? quote.data.total
+          : (serverCart?.total ?? undefined),
     };
 
     if (selection === 'new') {
-      const validation = validateAddress(addressValues);
+      const validation = validateAddress(addressValues, { requireCity: true });
       if (showErrors(validation)) {
         return;
       }
@@ -328,6 +443,14 @@ export function CheckoutClient() {
               ? 'Your cart changed while the order was placed. Review it and try again.'
               : 'Checkout is already in progress. Please wait a moment and try again.',
           );
+        } else if (error.code === 'UNRESOLVED_DELIVERY_ZONE') {
+          setConflict(error.message);
+        } else if (error.code === 'SHIPPING_QUOTE_STALE') {
+          // Recalculate and require the customer to review the new amount.
+          setRetryNote(
+            'The delivery charge changed while you were reviewing. Check the updated total in the summary, then place the order again.',
+          );
+          setQuoteNonce((nonce) => nonce + 1);
         } else if (error.message.includes('Cart is empty')) {
           setConflict('Your cart is empty.');
         } else if (
@@ -412,22 +535,72 @@ export function CheckoutClient() {
         <div className="flex justify-between">
           <dt className="text-muted">Shipping</dt>
           <dd className="font-medium text-ink">
-            <Price poisha={serverCart.shippingFee} />
+            {serverCart.shippingQuoteRequired ? (
+              quote.status === 'ready' ? (
+                <Price poisha={quote.data.shippingFee} />
+              ) : quote.status === 'pending' ? (
+                <span className="text-muted">Calculating…</span>
+              ) : (
+                <span className="text-muted">—</span>
+              )
+            ) : (
+              <Price poisha={serverCart.shippingFee ?? 0} />
+            )}
           </dd>
         </div>
+        {serverCart.shippingQuoteRequired && quote.status === 'ready' ? (
+          <>
+            <div className="flex justify-between text-xs text-muted">
+              <dt>Delivery zone</dt>
+              <dd className="font-medium text-ink">{quote.data.zoneLabel}</dd>
+            </div>
+            <div className="flex justify-between text-xs text-muted">
+              <dt>Estimated delivery</dt>
+              <dd className="font-medium text-ink">
+                {quote.data.etaDays.min}–{quote.data.etaDays.max} days
+              </dd>
+            </div>
+          </>
+        ) : null}
+        {serverCart.shippingQuoteRequired &&
+        (quote.status === 'unresolved' || quote.status === 'error') ? (
+          <p className="text-xs text-danger">{quote.message}</p>
+        ) : null}
+        {serverCart.shippingQuoteRequired ? (
+          <p className="text-[11px] leading-relaxed text-muted">
+            We&apos;ll confirm your delivery address by phone or WhatsApp before dispatch.
+          </p>
+        ) : null}
         <div className="flex justify-between border-t border-line pt-2 text-base">
           <dt className="font-semibold text-ink">Total</dt>
           <dd className="font-semibold text-ink">
-            <Price poisha={serverCart.total} />
+            {serverCart.shippingQuoteRequired ? (
+              quote.status === 'ready' ? (
+                <Price poisha={quote.data.total} />
+              ) : (
+                <span className="text-muted">—</span>
+              )
+            ) : (
+              <Price poisha={serverCart.total ?? 0} />
+            )}
           </dd>
         </div>
       </dl>
     </div>
   );
 
-  const submitLabel = (
+  const zoneQuoteReady = !serverCart.shippingQuoteRequired || quote.status === 'ready';
+  const submitLabel = serverCart.shippingQuoteRequired ? (
+    quote.status === 'ready' ? (
+      <>
+        Place order · <Price poisha={quote.data.total} />
+      </>
+    ) : (
+      <>Place order</>
+    )
+  ) : (
     <>
-      Place order · <Price poisha={serverCart.total} />
+      Place order · <Price poisha={serverCart.total ?? 0} />
     </>
   );
 
@@ -497,7 +670,13 @@ export function CheckoutClient() {
             Order summary <span className="font-normal text-muted">({serverCart.items.length})</span>
           </span>
           <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <Price poisha={serverCart.total} />
+            <Price
+              poisha={
+                quote.status === 'ready'
+                  ? quote.data.total
+                  : (serverCart.total ?? serverCart.subtotal)
+              }
+            />
             <span aria-hidden="true" className="text-xs text-muted">
               {summaryOpen ? '▴' : '▾'}
             </span>
@@ -611,6 +790,7 @@ export function CheckoutClient() {
                     values={addressValues}
                     errors={addressErrors}
                     disabled={submitting}
+                    requireCity
                     onChange={onAddressChange}
                     onBlurField={onBlurField}
                   />
@@ -636,7 +816,11 @@ export function CheckoutClient() {
           <PaymentMethodSelector
             state={paymentMethods}
             selected={paymentMethod}
-            total={serverCart.total}
+            total={
+              quote.status === 'ready'
+                ? quote.data.total
+                : (serverCart.total ?? serverCart.subtotal)
+            }
             disabled={submitting}
             manualPaymentsUnavailable={manualPaymentsUnavailable}
             onSelect={setPaymentMethod}
@@ -650,7 +834,7 @@ export function CheckoutClient() {
       >
         {summaryCard}
         <div className="space-y-3">
-          <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={submitting}>
+          <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={submitting || !zoneQuoteReady}>
             {submitLabel}
           </Button>
           <p className="text-xs text-muted">
@@ -670,7 +854,7 @@ export function CheckoutClient() {
             size="lg"
             className="w-full"
             loading={submitting}
-            disabled={submitting}
+            disabled={submitting || !zoneQuoteReady}
           >
             {submitLabel}
           </Button>

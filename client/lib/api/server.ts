@@ -183,3 +183,41 @@ export const getRelatedProducts = async (
   }
 };
 
+
+/** Public shipping configuration returned by GET /api/shipping-config. */
+export interface ShippingConfigView {
+  /** True only when zone rates are configured AND the mapping is approved. */
+  pricingActive: boolean;
+  /** Zone fees configured (may still be blocked by an unapproved mapping). */
+  zoneMode: boolean;
+  insideFee: number | null;
+  outsideFee: number | null;
+  etaDays: { inside_dhaka: { min: number; max: number }; outside_dhaka: { min: number; max: number } } | null;
+}
+
+const SHIPPING_CONFIG_FALLBACK: ShippingConfigView = {
+  pricingActive: false,
+  zoneMode: false,
+  insideFee: null,
+  outsideFee: null,
+  etaDays: null,
+};
+
+/**
+ * Server-side fetch of the storefront shipping configuration (policy page).
+ * Fail-safe: any failure yields the conservative view (no advertised rates),
+ * so the policy never publishes prices checkout cannot charge.
+ */
+export const fetchShippingConfig = async (): Promise<ShippingConfigView> => {
+  'use cache';
+  cacheLife('minutes');
+  try {
+    const response = await fetch(`${API_URL}/api/shipping-config`);
+    if (!response.ok) {
+      return SHIPPING_CONFIG_FALLBACK;
+    }
+    return (await response.json()) as ShippingConfigView;
+  } catch {
+    return SHIPPING_CONFIG_FALLBACK;
+  }
+};

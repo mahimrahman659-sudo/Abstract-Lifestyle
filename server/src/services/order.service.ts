@@ -1,6 +1,10 @@
 import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { CHECKOUT_CLAIM_STALE_MS, cartVersionFilter } from '../config/checkout.js';
-import { env } from '../config/env.js';
+import {
+  loadShippingConfig,
+  resolveDeliveryZone,
+  shippingFeeForZone,
+} from '../config/shipping-zones.js';
 import { AppError } from '../middleware/error-handler.js';
 import { CartModel } from '../models/cart.model.js';
 import {
@@ -327,6 +331,40 @@ export const createOrder = async (
     return toOrderDto(replayed);
   }
 
+  // Server-authoritative shipping: zone + fee resolved from configuration and
+  // the validated address only — never from the request payload. Unresolved
+  // zones and invalid configuration fail before the cart is claimed.
+  const shipping = loadShippingConfig();
+  if (shipping.mode === 'invalid') {
+    throw new AppError(
+      503,
+      'SHIPPING_CONFIG_INVALID',
+      shipping.error ?? 'Shipping configuration is invalid.',
+    );
+  }
+  let shippingFee: number;
+  if (shipping.mode === 'zone') {
+    const zoneResolution = resolveDeliveryZone(shippingAddress, shipping.mapping);
+    if (zoneResolution.zone === 'unresolved') {
+      throw new AppError(409, 'UNRESOLVED_DELIVERY_ZONE', zoneResolution.reason);
+    }
+    shippingFee = shippingFeeForZone(zoneResolution.zone, shipping);
+    // Zone mode requires the reviewed total from the current checkout session.
+    // Older cached frontends (which never send expectedTotal) are rejected and
+    // forced to refresh — they can never submit with obsolete shipping
+    // assumptions once zone pricing is activated. Checked after address
+    // resolution so an unresolved address still reports the specific409.
+    if (input.expectedTotal === undefined) {
+      throw new AppError(
+        400,
+        'EXPECTED_TOTAL_REQUIRED',
+        'Refresh checkout to review the current delivery charge and total before placing your order.',
+      );
+    }
+  } else {
+    shippingFee = shipping.legacyFee as number;
+  }
+
   if (input.paymentMethod !== 'cod') {
     await assertPaymentIndexReadyForManualOperations();
   }
@@ -394,8 +432,17 @@ export const createOrder = async (
             session,
           );
           const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
-          const shippingFee = env.SHIPPING_FEE;
           const total = subtotal + shippingFee;
+          // Stale-quote guard: the displayed total the customer confirmed must
+          // equal the authoritative total. Recompute-and-review on mismatch —
+          // never silently charge a different amount.
+          if (input.expectedTotal !== undefined && input.expectedTotal !== total) {
+            throw new AppError(
+              409,
+              'SHIPPING_QUOTE_STALE',
+              'The order total changed. Review the updated amount and place the order again.',
+            );
+          }
 
           // Atomic conditional decrement per line, inside the transaction.
           for (const item of items) {

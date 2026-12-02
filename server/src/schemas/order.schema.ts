@@ -11,6 +11,14 @@ export const createOrderSchema = z
     shippingAddressId: objectIdSchema.optional(),
     shippingAddress: addressSchema.optional(),
     paymentMethod: z.enum(['cod', 'bkash', 'nagad', 'rocket']),
+    /**
+     * The final payable total the customer reviewed on the checkout screen
+     * (integer poisha). Compared server-side against the authoritative
+     * recomputed total; a mismatch is rejected (SHIPPING_QUOTE_STALE) so a
+     * stale shipping quote can never be charged silently. Optional for
+     * backward compatibility — the checkout client always sends it.
+     */
+    expectedTotal: z.number().int().min(0).optional(),
   })
   .refine(
     (data) => (data.shippingAddressId !== undefined) !== (data.shippingAddress !== undefined),

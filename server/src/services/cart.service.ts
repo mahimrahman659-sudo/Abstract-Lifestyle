@@ -5,12 +5,19 @@ import {
   CHECKOUT_IN_PROGRESS_MESSAGE,
   cartVersionFilter,
 } from '../config/checkout.js';
-import { env } from '../config/env.js';
+import {
+  DELIVERY_ETA_DAYS,
+  DELIVERY_ZONE_LABELS,
+  loadShippingConfig,
+  resolveDeliveryZone,
+  shippingFeeForZone,
+} from '../config/shipping-zones.js';
 import { AppError } from '../middleware/error-handler.js';
 import { CartModel, type CartDocument, type CartItem } from '../models/cart.model.js';
 import { ProductModel, type Product } from '../models/product.model.js';
 import { VariantModel, type Variant } from '../models/variant.model.js';
 import { mergeCartItemSchema, type MergeCartItemInput } from '../schemas/cart.schema.js';
+import type { AddressInput } from '../schemas/user.schema.js';
 import { firstImageUrl } from '../utils/images.js';
 import { emitServerEvent } from './activity.service.js';
 
@@ -33,10 +40,16 @@ export interface CartItemView {
 export interface CartView {
   items: CartItemView[];
   subtotal: number;
-  /** Flat fee from SHIPPING_FEE env (poisha) — server is the only source. */
-  shippingFee: number;
-  /** subtotal + shippingFee. */
-  total: number;
+  /**
+   * Zone mode: null — the fee depends on the validated delivery address and is
+   * quoted via POST /cart/shipping-quote. Legacy transition mode: the flat
+   * configured fee. Server is the only source in both modes.
+   */
+  shippingFee: number | null;
+  /** subtotal + shippingFee when known; null while a zone quote is required. */
+  total: number | null;
+  /** True when zone mode is active and checkout must obtain an address quote. */
+  shippingQuoteRequired: boolean;
 }
 
 type VariantDoc = HydratedDocument<Variant>;
@@ -218,8 +231,78 @@ const buildCartView = async (cart: CartDocument): Promise<CartView> => {
     };
   });
 
-  const shippingFee = env.SHIPPING_FEE;
-  return { items, subtotal, shippingFee, total: subtotal + shippingFee };
+  const shipping = loadShippingConfig();
+  if (shipping.mode === 'invalid') {
+    // No silent fallback to an incorrect fee: surface the misconfiguration.
+    throw new AppError(503, 'SHIPPING_CONFIG_INVALID', shipping.error ?? 'Shipping configuration is invalid.');
+  }
+  if (shipping.mode === 'zone') {
+    // Zone mode: fee is address-dependent; checkout obtains a server quote.
+    return { items, subtotal, shippingFee: null, total: null, shippingQuoteRequired: true };
+  }
+  const shippingFee = shipping.legacyFee as number;
+  return {
+    items,
+    subtotal,
+    shippingFee,
+    total: subtotal + shippingFee,
+    shippingQuoteRequired: false,
+  };
+};
+
+export interface ShippingQuoteView {
+  mode: 'zone';
+  zone: 'inside_dhaka' | 'outside_dhaka';
+  zoneLabel: string;
+  shippingFee: number;
+  etaDays: { min: number; max: number };
+  subtotal: number;
+  total: number;
+}
+
+/**
+ * Server-authoritative shipping quote for a validated delivery address.
+ * The client can never supply the fee — it is derived from the approved zone
+ * configuration only. Unresolved zones (mapping pending / missing city) fail
+ * with409 so submission stays blocked instead of guessing the cheaper rate.
+ */
+export const quoteShipping = async (
+  userId: Types.ObjectId,
+  address: AddressInput,
+): Promise<ShippingQuoteView> => {
+  const shipping = loadShippingConfig();
+  if (shipping.mode === 'invalid') {
+    throw new AppError(503, 'SHIPPING_CONFIG_INVALID', shipping.error ?? 'Shipping configuration is invalid.');
+  }
+  const cart = await getOrCreateCart(userId);
+  const view = await buildCartView(cart);
+  if (shipping.mode !== 'zone') {
+    // Legacy transition: quote equals the flat configured fee.
+    const fee = shipping.legacyFee as number;
+    return {
+      mode: 'zone',
+      zone: 'outside_dhaka',
+      zoneLabel: 'Standard delivery',
+      shippingFee: fee,
+      etaDays: DELIVERY_ETA_DAYS.outside_dhaka,
+      subtotal: view.subtotal,
+      total: view.subtotal + fee,
+    };
+  }
+  const resolution = resolveDeliveryZone(address, shipping.mapping);
+  if (resolution.zone === 'unresolved') {
+    throw new AppError(409, 'UNRESOLVED_DELIVERY_ZONE', resolution.reason);
+  }
+  const shippingFee = shippingFeeForZone(resolution.zone, shipping);
+  return {
+    mode: 'zone',
+    zone: resolution.zone,
+    zoneLabel: DELIVERY_ZONE_LABELS[resolution.zone],
+    shippingFee,
+    etaDays: DELIVERY_ETA_DAYS[resolution.zone],
+    subtotal: view.subtotal,
+    total: view.subtotal + shippingFee,
+  };
 };
 
 export const getCart = async (userId: Types.ObjectId): Promise<CartView> => {

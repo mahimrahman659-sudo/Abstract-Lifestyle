@@ -17,7 +17,10 @@ export const optionalAddressFields = [
   { name: 'country', label: 'Country (optional)', maxLength: 100 },
 ] as const;
 
-export const validateAddress = (values: AddressFormValues): FieldErrors<AddressFormValues> => {
+export const validateAddress = (
+  values: AddressFormValues,
+  options: { requireCity?: boolean } = {},
+): FieldErrors<AddressFormValues> => {
   const errors: FieldErrors<AddressFormValues> = {};
   const text = (value: string | undefined): string => (value ?? '').trim();
 
@@ -46,6 +49,12 @@ export const validateAddress = (values: AddressFormValues): FieldErrors<AddressF
 
   if (text(values.city).length > 100) {
     errors.city = 'City must be at most 100 characters';
+  } else if (options.requireCity && text(values.city).length === 0) {
+    // Checkout requires the structured city/district field: the server derives
+    // the delivery zone from it (exact normalized match — never free-text
+    // parsing of the address line). A missing city blocks submission instead
+    // of silently receiving a guessed shipping fee.
+    errors.city = 'City or district is required to calculate delivery';
   }
 
   if (text(values.state).length > 100) {
